@@ -16,6 +16,8 @@
   <img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" />
 </p>
 
+<img src="[https://shohanalfaz.vercel.app/shilpalay_web.png](https://shohanalfaz.vercel.app/shilpalay_web.png)" alt="Shilpalay Preview" width="80%" />
+
 ---
 
 ### 📌 Overview
