@@ -1,6 +1,19 @@
 "use client";
 
-import { ArrowLeft, Edit, CheckCircle, XCircle, Package, Truck, MapPin, CreditCard, User, Calendar, Phone, Mail } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle,
+  Package,
+  Truck,
+  MapPin,
+  CreditCard,
+  Smartphone,
+  User,
+  Calendar,
+  Phone,
+  Mail,
+  ShieldCheck,
+} from 'lucide-react';
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
@@ -11,102 +24,98 @@ export default function OrderDetailPage({ params: routeParams }) {
   const router = useRouter();
   const params = use(routeParams);
   const orderId = params.id;
-  
+
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState('');
-  const [paymentStatus, setPaymentStatus] = useState('');
+  const [updatingPayment, setUpdatingPayment] = useState(false);
 
   useEffect(() => {
-    if (orderId) {
-      fetchOrder();
-    }
-  }, [orderId]);
-
-  useEffect(() => {
-    if (order) {
-      setStatus(order.status);
-      setPaymentStatus(order.paymentStatus);
-    }
-  }, [order]);
-
-  const fetchOrder = async () => {
-    try {
-      // TODO: Replace with actual API endpoint
-      // const res = await fetch(`/api/admin/orders/${orderId}`);
-      // if (res.ok) {
-      //   const data = await res.json();
-      //   setOrder(data);
-      // }
-      
-      // For now, get order from localStorage
-      const stored = localStorage.getItem('orders');
-      if (stored) {
-        const ordersData = JSON.parse(stored);
-        const foundOrder = ordersData.find(o => o._id === orderId);
-        if (foundOrder) {
-          setOrder(foundOrder);
+    let active = true;
+    const loadOrder = async () => {
+      if (!orderId) return;
+      try {
+        const res = await fetch(`/api/admin/orders/${orderId}`, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (active) setOrder(data);
+        } else if (active) {
+          setOrder(null);
         }
+      } catch (error) {
+        console.error('Error fetching order:', error);
+        if (active) Swal.fire('Error', 'Failed to load order details', 'error');
+      } finally {
+        if (active) setLoading(false);
       }
-    } catch (error) {
-      console.error('Error fetching order:', error);
-      Swal.fire('Error', 'Failed to load order details', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+    loadOrder();
+    return () => {
+      active = false;
+    };
+  }, [orderId]);
 
   const updateOrderStatus = async (newStatus) => {
     try {
-      // TODO: Replace with actual API endpoint
-      // const res = await fetch(`/api/admin/orders/${orderId}`, {
-      //   method: 'PATCH',
-      //   headers: { 'Content-Type': 'application/json' },
-      //   body: JSON.stringify({ status: newStatus })
-      // });
-      
-      // Update in localStorage
-      const stored = localStorage.getItem('orders');
-      if (stored) {
-        const ordersData = JSON.parse(stored);
-        const updatedOrders = ordersData.map(o => 
-          o._id === orderId ? { ...o, status: newStatus, updatedAt: new Date().toISOString() } : o
-        );
-        localStorage.setItem('orders', JSON.stringify(updatedOrders));
-        setOrder({ ...order, status: newStatus });
-        setStatus(newStatus);
-        window.dispatchEvent(new CustomEvent('orderUpdated'));
-        
-        Swal.fire('Success', `Order status updated to ${newStatus}`, 'success');
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || 'Failed to update order status');
       }
+
+      const { order: updatedOrder } = await res.json();
+      setOrder(updatedOrder);
+      window.dispatchEvent(new CustomEvent('orderUpdated'));
+      Swal.fire('Success', `Order status updated to ${newStatus}`, 'success');
     } catch (error) {
-      Swal.fire('Error', 'Failed to update order status', 'error');
+      Swal.fire('Error', error.message || 'Failed to update order status', 'error');
     }
   };
 
-  const updatePaymentStatus = async (newPaymentStatus) => {
+  const updatePaymentStatus = async (newPaymentStatus, confirmVerify = false) => {
+    if (confirmVerify) {
+      const confirm = await Swal.fire({
+        title: 'Verify & Mark as Paid?',
+        text: `Confirm bKash TrxID ${order?.paymentDetails?.trxId || ''} has been received and mark payment as Paid?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#000',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Yes, Mark as Paid',
+      });
+      if (!confirm.isConfirmed) return;
+    }
+
+    setUpdatingPayment(true);
     try {
-      // Update in localStorage
-      const stored = localStorage.getItem('orders');
-      if (stored) {
-        const ordersData = JSON.parse(stored);
-        const updatedOrders = ordersData.map(o => 
-          o._id === orderId ? { ...o, paymentStatus: newPaymentStatus, updatedAt: new Date().toISOString() } : o
-        );
-        localStorage.setItem('orders', JSON.stringify(updatedOrders));
-        setOrder({ ...order, paymentStatus: newPaymentStatus });
-        setPaymentStatus(newPaymentStatus);
-        window.dispatchEvent(new CustomEvent('orderUpdated'));
-        
-        Swal.fire('Success', `Payment status updated to ${newPaymentStatus}`, 'success');
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentStatus: newPaymentStatus }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || 'Failed to update payment status');
       }
+
+      const { order: updatedOrder } = await res.json();
+      setOrder(updatedOrder);
+      window.dispatchEvent(new CustomEvent('orderUpdated'));
+      Swal.fire('Success', `Payment status updated to ${updatedOrder.paymentStatus}`, 'success');
     } catch (error) {
-      Swal.fire('Error', 'Failed to update payment status', 'error');
+      Swal.fire('Error', error.message || 'Failed to update payment status', 'error');
+    } finally {
+      setUpdatingPayment(false);
     }
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
+  const getStatusColor = (s) => {
+    switch (String(s || '').toLowerCase()) {
       case 'pending':
         return 'bg-yellow-100 text-yellow-800';
       case 'processing':
@@ -124,12 +133,12 @@ export default function OrderDetailPage({ params: routeParams }) {
     }
   };
 
-  const getPaymentStatusColor = (status) => {
-    switch (status) {
+  const getPaymentStatusColor = (ps) => {
+    switch (String(ps || '').toLowerCase()) {
       case 'paid':
         return 'bg-green-100 text-green-800';
       case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
+        return 'bg-amber-100 text-amber-800';
       case 'failed':
         return 'bg-red-100 text-red-800';
       case 'refunded':
@@ -142,12 +151,12 @@ export default function OrderDetailPage({ params: routeParams }) {
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { 
-      year: 'numeric', 
-      month: 'long', 
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
       day: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     });
   };
 
@@ -155,7 +164,7 @@ export default function OrderDetailPage({ params: routeParams }) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <div className="w-8 h-8 border-4 border-black border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-8 h-8 border-4 border-black border-t-transparent rounded-full animate-spin mx-auto mb-4" />
           <p className="text-gray-600">Loading order details...</p>
         </div>
       </div>
@@ -167,11 +176,18 @@ export default function OrderDetailPage({ params: routeParams }) {
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
           <p className="text-gray-500 mb-4">Order not found</p>
-          <Link href="/dashboard/orders" className="text-black underline">Back to Orders</Link>
+          <Link href="/dashboard/orders" className="text-black underline">
+            Back to Orders
+          </Link>
         </div>
       </div>
     );
   }
+
+  const status = order.status || 'pending';
+  const paymentStatus = order.paymentStatus || 'Pending';
+  const isPaid = String(paymentStatus).toLowerCase() === 'paid';
+  const isBkash = String(order.paymentMethod || '').toUpperCase() === 'BKASH';
 
   return (
     <div>
@@ -180,13 +196,29 @@ export default function OrderDetailPage({ params: routeParams }) {
         <div className="flex items-center gap-4">
           <button
             onClick={() => router.back()}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Order Details</h1>
-            <p className="text-sm text-gray-500 mt-1">Order #{order.orderNumber}</p>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-2xl font-bold text-gray-800">Order Details</h1>
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded text-xs font-semibold ${
+                  isBkash ? 'bg-pink-100 text-[#E2136E]' : 'bg-gray-100 text-gray-800'
+                }`}
+              >
+                {isBkash ? 'bKash' : 'COD'}
+              </span>
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${getPaymentStatusColor(
+                  paymentStatus
+                )}`}
+              >
+                {paymentStatus}
+              </span>
+            </div>
+            <p className="text-sm text-gray-500 mt-1 font-mono">Order #{order.orderNumber}</p>
           </div>
         </div>
       </div>
@@ -194,106 +226,117 @@ export default function OrderDetailPage({ params: routeParams }) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Content */}
         <div className="lg:col-span-2 space-y-6">
+          {/* bKash Verification Card (shown for bKash orders) */}
+          {isBkash && (
+            <div className="bg-white rounded-xl shadow-sm border border-pink-200 p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <Smartphone className="w-5 h-5 text-[#E2136E]" />
+                  <h2 className="text-lg font-bold text-gray-900">bKash Payment Verification</h2>
+                </div>
+                {!isPaid ? (
+                  <button
+                    type="button"
+                    disabled={updatingPayment}
+                    onClick={() => updatePaymentStatus('Paid', true)}
+                    className="inline-flex items-center justify-center gap-2 bg-black text-white px-4 py-2 rounded-lg text-xs uppercase tracking-wider font-semibold hover:bg-gray-800 transition-colors disabled:bg-gray-400 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    {updatingPayment ? 'Verifying...' : 'Mark as Paid / Verify'}
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-semibold">
+                    <CheckCircle className="w-4 h-4" />
+                    Verified &amp; Paid
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50 rounded-lg p-4 border border-gray-100">
+                <div>
+                  <p className="text-xs text-gray-500 uppercase tracking-wider">Sender bKash Number</p>
+                  <p className="mt-1 text-base font-mono font-semibold text-gray-900">
+                    {order.paymentDetails?.bkashNumber || 'Not provided'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 uppercase tracking-wider">Transaction ID (TrxID)</p>
+                  <p className="mt-1 text-base font-mono font-semibold text-gray-900">
+                    {order.paymentDetails?.trxId || 'Not provided'}
+                  </p>
+                </div>
+                {order.paymentDetails?.verifiedAt && (
+                  <div className="sm:col-span-2 pt-2 border-t border-gray-200">
+                    <p className="text-xs text-gray-500">
+                      Verified on:{' '}
+                      <span className="font-medium text-gray-800">
+                        {formatDate(order.paymentDetails.verifiedAt)}
+                      </span>
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Order Status Card */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-gray-800">Order Status</h2>
-              <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(status)}`}>
+              <span
+                className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium capitalize ${getStatusColor(
+                  status
+                )}`}
+              >
                 {status}
               </span>
             </div>
-            
+
             <div className="flex flex-wrap gap-2 mb-4">
-              <button
-                onClick={() => updateOrderStatus('pending')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                  status === 'pending' 
-                    ? 'bg-yellow-100 text-yellow-800' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                Pending
-              </button>
-              <button
-                onClick={() => updateOrderStatus('processing')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                  status === 'processing' 
-                    ? 'bg-blue-100 text-blue-800' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                Processing
-              </button>
-              <button
-                onClick={() => updateOrderStatus('shipped')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                  status === 'shipped' 
-                    ? 'bg-purple-100 text-purple-800' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                Shipped
-              </button>
-              <button
-                onClick={() => updateOrderStatus('delivered')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                  status === 'delivered' 
-                    ? 'bg-green-100 text-green-800' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                Delivered
-              </button>
-              <button
-                onClick={() => updateOrderStatus('cancelled')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                  status === 'cancelled' 
-                    ? 'bg-red-100 text-red-800' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                Cancel
-              </button>
+              {['pending', 'processing', 'shipped', 'delivered', 'cancelled'].map((s) => (
+                <button
+                  key={s}
+                  onClick={() => updateOrderStatus(s)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg capitalize transition-colors cursor-pointer ${
+                    status === s
+                      ? getStatusColor(s)
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  {s === 'cancelled' ? 'Cancel' : s}
+                </button>
+              ))}
             </div>
 
             <div className="pt-4 border-t border-gray-100">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm text-gray-600">Payment Status</span>
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getPaymentStatusColor(paymentStatus)}`}>
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${getPaymentStatusColor(
+                    paymentStatus
+                  )}`}
+                >
                   {paymentStatus}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => updatePaymentStatus('pending')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    paymentStatus === 'pending' 
-                      ? 'bg-yellow-100 text-yellow-800' 
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  Pending
-                </button>
-                <button
-                  onClick={() => updatePaymentStatus('paid')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    paymentStatus === 'paid' 
-                      ? 'bg-green-100 text-green-800' 
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  Paid
-                </button>
-                <button
-                  onClick={() => updatePaymentStatus('failed')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    paymentStatus === 'failed' 
-                      ? 'bg-red-100 text-red-800' 
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  Failed
-                </button>
+                {['Pending', 'Paid', 'Failed'].map((ps) => {
+                  const active = String(paymentStatus).toLowerCase() === ps.toLowerCase();
+                  return (
+                    <button
+                      key={ps}
+                      disabled={updatingPayment}
+                      onClick={() => updatePaymentStatus(ps)}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                        active
+                          ? getPaymentStatusColor(ps)
+                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      }`}
+                    >
+                      {ps}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -330,10 +373,10 @@ export default function OrderDetailPage({ params: routeParams }) {
                   </div>
                   <div className="text-right">
                     <p className="font-semibold text-gray-900">
-                      Tk {((item.price?.salePrice || item.price?.regularPrice || 0) * (item.quantity || 1)).toFixed(2)}
+                      ৳ {((item.price?.salePrice || item.price?.regularPrice || 0) * (item.quantity || 1)).toFixed(2)}
                     </p>
                     <p className="text-xs text-gray-500">
-                      Tk {(item.price?.salePrice || item.price?.regularPrice || 0).toFixed(2)} each
+                      ৳ {(item.price?.salePrice || item.price?.regularPrice || 0).toFixed(2)} each
                     </p>
                   </div>
                 </div>
@@ -348,11 +391,17 @@ export default function OrderDetailPage({ params: routeParams }) {
               <h2 className="text-lg font-bold text-gray-800">Shipping Address</h2>
             </div>
             <div className="space-y-2 text-sm text-gray-700">
-              <p className="font-medium">{order.shippingAddress?.firstName} {order.shippingAddress?.lastName}</p>
+              <p className="font-medium">
+                {order.shippingAddress?.firstName} {order.shippingAddress?.lastName}
+              </p>
               <p>{order.shippingAddress?.streetAddress1}</p>
               {order.shippingAddress?.streetAddress2 && <p>{order.shippingAddress.streetAddress2}</p>}
-              <p>{order.shippingAddress?.city}, {order.shippingAddress?.district}</p>
-              <p>{order.shippingAddress?.zipCode}, {order.shippingAddress?.country}</p>
+              <p>
+                {order.shippingAddress?.city}, {order.shippingAddress?.district}
+              </p>
+              <p>
+                {order.shippingAddress?.zipCode}, {order.shippingAddress?.country}
+              </p>
               <p className="pt-2 border-t border-gray-100">
                 <Phone className="w-4 h-4 inline mr-1" />
                 {order.shippingAddress?.mobile}
@@ -381,25 +430,27 @@ export default function OrderDetailPage({ params: routeParams }) {
             <div className="space-y-3">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">Subtotal</span>
-                <span className="font-medium">Tk {order.subtotal?.toFixed(2) || '0.00'}</span>
+                <span className="font-medium">৳ {Number(order.subtotal || 0).toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">Shipping</span>
-                <span className="font-medium">Tk {order.shippingCost?.toFixed(2) || '0.00'}</span>
+                <span className="font-medium">৳ {Number(order.shippingCost || 0).toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">VAT</span>
-                <span className="font-medium">Tk {order.vat?.toFixed(2) || '0.00'}</span>
+                <span className="font-medium">৳ {Number(order.vat || 0).toFixed(2)}</span>
               </div>
               {order.discount > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Discount</span>
-                  <span className="font-medium text-green-600">-Tk {order.discount?.toFixed(2) || '0.00'}</span>
+                  <span className="font-medium text-green-600">
+                    -৳ {Number(order.discount || 0).toFixed(2)}
+                  </span>
                 </div>
               )}
               <div className="pt-3 border-t border-gray-200 flex justify-between">
                 <span className="font-bold text-gray-900">Total</span>
-                <span className="font-bold text-gray-900">Tk {order.total?.toFixed(2) || '0.00'}</span>
+                <span className="font-bold text-gray-900">৳ {Number(order.total || 0).toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -419,14 +470,18 @@ export default function OrderDetailPage({ params: routeParams }) {
                 <CreditCard className="w-4 h-4 text-gray-400" />
                 <div>
                   <p className="text-gray-600">Payment Method</p>
-                  <p className="font-medium text-gray-900 capitalize">{order.paymentMethod || 'N/A'}</p>
+                  <p className="font-medium text-gray-900">
+                    {isBkash ? 'bKash (Manual Verification)' : 'Cash on Delivery (COD)'}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <Truck className="w-4 h-4 text-gray-400" />
                 <div>
                   <p className="text-gray-600">Shipping Method</p>
-                  <p className="font-medium text-gray-900 capitalize">{order.shippingMethod || 'Standard'}</p>
+                  <p className="font-medium text-gray-900 capitalize">
+                    {order.shippingMethod || 'Standard'}
+                  </p>
                 </div>
               </div>
               {order.customer && (

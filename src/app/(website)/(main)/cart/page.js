@@ -24,7 +24,7 @@ export default function CartPage() {
     const subtotal = calculateSubtotal();
     const discount = calculateDiscount();
     const finalSubtotal = subtotal - discount;
-    return finalSubtotal >= 5000 ? 0 : 100;
+    return finalSubtotal >= 5000 ? 0 : 80;
   };
 
   useEffect(() => {
@@ -544,7 +544,7 @@ export default function CartPage() {
                         </span>
                       </div>
                       <p className="text-[10px] text-gray-500 mt-1">
-                        (Standard Shipping : within 3-4 days inside Dhaka, within 4-7 days outside Dhaka)
+                        Standard Shipping — Inside Dhaka (৳80, 2–3 days) | Outside Dhaka (৳120, 4–5 days)
                       </p>
                       
                       <div className="flex justify-between text-xs">
