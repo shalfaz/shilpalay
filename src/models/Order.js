@@ -91,13 +91,31 @@ const OrderSchema = new mongoose.Schema({
   },
   paymentMethod: {
     type: String,
-    enum: ['card', 'bkash', 'cod'],
+    enum: ['COD', 'BKASH', 'cod', 'bkash', 'card'],
+    default: 'COD',
     required: true,
   },
   paymentStatus: {
     type: String,
-    enum: ['pending', 'paid', 'failed', 'refunded'],
-    default: 'pending',
+    enum: ['Pending', 'Paid', 'Failed', 'Refunded', 'pending', 'paid', 'failed', 'refunded'],
+    default: 'Pending',
+  },
+  paymentDetails: {
+    bkashNumber: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    trxId: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
+    verifiedAt: {
+      type: Date,
+      default: null,
+    },
   },
   status: {
     type: String,
@@ -163,13 +181,12 @@ const OrderSchema = new mongoose.Schema({
   timestamps: true,
 });
 
-// Generate order number before saving
-OrderSchema.pre('save', async function(next) {
+// Generate order number before validation
+OrderSchema.pre('validate', async function() {
   if (!this.orderNumber) {
     const count = await mongoose.model('Order').countDocuments();
     this.orderNumber = `ORD-${Date.now()}-${String(count + 1).padStart(4, '0')}`;
   }
-  next();
 });
 
 // Indexes
@@ -177,6 +194,7 @@ OrderSchema.index({ orderNumber: 1 });
 OrderSchema.index({ customer: 1 });
 OrderSchema.index({ status: 1 });
 OrderSchema.index({ createdAt: -1 });
+OrderSchema.index({ 'paymentDetails.trxId': 1 }, { sparse: true });
 
 // Delete the model from cache if it exists
 if (mongoose.models.Order) {
