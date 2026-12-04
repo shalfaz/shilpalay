@@ -1,8 +1,8 @@
 "use client";
 
 import Image from 'next/image';
-import { useState } from 'react';
-import { cloudinaryLoader, getResponsiveSizes } from '@/lib/cdn';
+import { useState, useMemo } from 'react';
+import { createCloudinaryLoader, getResponsiveSizes, isCloudinaryUploadUrl } from '@/lib/cdn';
 
 const BLUR_DATA_URL =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAoDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAhEAACAQMDBQAAAAAAAAAAAAABAgMABAUGIWGRkqGx0f/EABUBAQEAAAAAAAAAAAAAAAAAAAMF/8QAGhEAAgIDAAAAAAAAAAAAAAAAAAECEgMRkf/aAAwDAQACEQMRAD8AltJagyeH0AthI5xdrLcNM91BF5pX2HaH9bcfaSXWGaRmknyJckliyjqTzSlT54b6bk+h0R//2Q==';
@@ -28,6 +28,10 @@ export default function OptimizedImage({
   ...props
 }) {
   const [hasError, setHasError] = useState(false);
+  const presetLoader = useMemo(
+    () => createCloudinaryLoader(sizePreset || 'default'),
+    [sizePreset]
+  );
 
   if (!src || hasError) {
     return (
@@ -42,7 +46,7 @@ export default function OptimizedImage({
     );
   }
 
-  const isCloudinary = typeof src === 'string' && src.includes('res.cloudinary.com');
+  const isCloudinary = isCloudinaryUploadUrl(src);
   const resolvedSizes = sizes || getResponsiveSizes(sizePreset || 'default');
 
   const handleError = (e) => {
@@ -59,7 +63,7 @@ export default function OptimizedImage({
     sizes: resolvedSizes,
     placeholder,
     blurDataURL: blurDataURL || BLUR_DATA_URL,
-    ...(isCloudinary ? { loader: cloudinaryLoader } : {}),
+    ...(isCloudinary ? { loader: presetLoader } : {}),
     ...(priority
       ? { priority: true, fetchPriority: 'high' }
       : { loading: 'lazy', decoding: 'async' }),

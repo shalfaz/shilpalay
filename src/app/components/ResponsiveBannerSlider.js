@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import OptimizedImage from './ui/OptimizedImage';
+import { getOptimizedImageUrl } from '@/lib/cdn';
 
 /**
  * Mobile-first banner carousel.
@@ -21,6 +22,7 @@ export default function ResponsiveBannerSlider({
   autoPlay = true,
   interval = 5000,
   showCta = true,
+  priorityFirst = false,
   ariaLabel = 'Promotional banner carousel',
   loading = false,
   backgroundClassName = 'bg-white',
@@ -149,9 +151,10 @@ export default function ResponsiveBannerSlider({
       {showFullImage && firstImage && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={firstImage}
+          src={getOptimizedImageUrl(firstImage, { width: 1600, quality: 'auto', format: 'auto' })}
           alt=""
           aria-hidden="true"
+          loading={priorityFirst ? 'eager' : 'lazy'}
           className="block w-full h-auto opacity-0 pointer-events-none select-none"
           draggable={false}
         />
@@ -195,7 +198,7 @@ export default function ResponsiveBannerSlider({
                   fill
                   sizePreset={sizePreset}
                   className={resolvedImageClass}
-                  priority={index === 0}
+                  priority={priorityFirst && index === 0}
                   quality={85}
                   draggable={false}
                 />

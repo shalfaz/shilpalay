@@ -197,7 +197,9 @@ const Navbar = () => {
   useEffect(() => {
     const fetchNavigation = async () => {
       try {
-        const response = await fetch('/api/navigation', { cache: 'no-store' });
+        const response = await fetch('/api/navigation', {
+          next: { tags: ['storefront'], revalidate: 300 },
+        });
         if (response.ok) {
           const data = await response.json();
           setNavigation(Array.isArray(data) ? data : []);
@@ -522,6 +524,7 @@ const Navbar = () => {
                     >
                       <Link 
                         href={`/${category.slug}`}
+                        prefetch={true}
                         onClick={() => setHoveredCategory(null)}
                         className={`text-[15px] transition-colors tracking-tight whitespace-nowrap py-2 block border-b-2 ${
                           isActive
@@ -559,6 +562,7 @@ const Navbar = () => {
                     <div key={idx} className="break-inside-avoid mb-5">
                       <Link
                         href={`/category/${activeMegaCategory.slug}/${sectionSlug}`}
+                        prefetch={true}
                         onClick={() => setHoveredCategory(null)}
                         className="text-xs font-bold tracking-wider uppercase text-gray-900 hover:text-[#E85D2A] transition-colors mb-2 block"
                       >
@@ -570,6 +574,7 @@ const Navbar = () => {
                             <li key={itemIdx}>
                               <Link
                                 href={`/category/${activeMegaCategory.slug}/${sectionSlug}/${item.slug}`}
+                                prefetch={true}
                                 onClick={() => setHoveredCategory(null)}
                                 className="text-sm text-gray-600 hover:text-black transition-colors block py-1"
                               >

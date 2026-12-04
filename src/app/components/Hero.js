@@ -18,7 +18,9 @@ const Hero = ({ banners: initialBanners = null }) => {
 
   const fetchBanners = async () => {
     try {
-      const res = await fetch('/api/banners', { cache: 'no-store' });
+      const res = await fetch('/api/banners', {
+        next: { tags: ['storefront'], revalidate: 300 },
+      });
       if (res.ok) {
         const data = await res.json();
         const heroBanners = data
@@ -40,6 +42,7 @@ const Hero = ({ banners: initialBanners = null }) => {
       // Looklify-style: show the full banner creative without cropping
       imageFit="contain"
       sizePreset="hero"
+      priorityFirst={true}
       backgroundClassName="bg-white"
       overlayClassName=""
       ariaLabel="Homepage hero banners"

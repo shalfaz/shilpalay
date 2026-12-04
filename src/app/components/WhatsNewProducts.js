@@ -97,7 +97,7 @@ const WhatsNewProducts = ({ categoryId = null, products: initialProducts = null 
             <div className="flex gap-3 px-4 pb-2">
               {products.map((product) => (
                 <div key={product._id} className="w-[72vw] max-w-[300px] shrink-0 snap-start">
-                  <SimpleProductCard product={product} />
+                  <SimpleProductCard product={product} editorialOverlay />
                 </div>
               ))}
             </div>
@@ -106,7 +106,7 @@ const WhatsNewProducts = ({ categoryId = null, products: initialProducts = null 
           <div className="relative px-8">
             <div className="grid grid-cols-4 gap-4">
               {displayedProducts.map((product) => (
-                <SimpleProductCard key={product._id} product={product} />
+                <SimpleProductCard key={product._id} product={product} editorialOverlay />
               ))}
             </div>
             {hasMore && (

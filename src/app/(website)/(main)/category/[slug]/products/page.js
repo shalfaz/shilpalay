@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect, use, useCallback } from 'react';
-import { useParams } from 'next/navigation';
+import { useState, useEffect, useMemo, use } from 'react';
 import ProductCard from '@/app/components/ProductCard';
 import { ChevronDown, X, Filter } from 'lucide-react';
 import Link from 'next/link';
@@ -9,133 +8,162 @@ import Link from 'next/link';
 export default function CategoryProductsPage({ params: routeParams }) {
   const params = use(routeParams);
   const slug = params.slug;
-  
+
   const [products, setProducts] = useState([]);
-  const [filteredProducts, setFilteredProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState(null);
   const [subCategory, setSubCategory] = useState(null);
-  const [childCategory, setChildCategory] = useState(null);
-  
+
   // Filter states
   const [showFilters, setShowFilters] = useState(false);
   const [selectedFabric, setSelectedFabric] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
-  const [priceRange, setPriceRange] = useState({ min: 0, max: 100000 });
-  const [activeFilters, setActiveFilters] = useState([]);
+  const [priceRange, setPriceRange] = useState({ min: 0, max: null });
 
-  const fetchCategoryAndProducts = useCallback(async () => {
-    setLoading(true);
-    try {
-      // First try to find as main category
-      const categoryRes = await fetch('/api/categories');
-      if (categoryRes.ok) {
-        const categories = await categoryRes.json();
-        const foundCategory = categories.find(cat => cat.slug === slug);
-        
-        if (foundCategory) {
-          setCategory(foundCategory);
-          
-          // Fetch products by main category
-          const productsRes = await fetch(`/api/admin/products?category=${foundCategory._id}&status=published`);
-          if (productsRes.ok) {
-            const data = await productsRes.json();
-            setProducts(Array.isArray(data) ? data : []);
-          }
-        } else {
-          // If not found as main category, try as subcategory
-          const subCategoryRes = await fetch('/api/sub-categories');
-          if (subCategoryRes.ok) {
-            const subCategories = await subCategoryRes.json();
-            const foundSubCategory = subCategories.find(sub => sub.slug === slug);
-            
-            if (foundSubCategory) {
-              setSubCategory(foundSubCategory);
-              // Fetch parent category
-              if (foundSubCategory.category) {
-                const parentCategory = categories.find(cat => cat._id === foundSubCategory.category._id || cat._id === foundSubCategory.category);
-                if (parentCategory) {
-                  setCategory(parentCategory);
+  useEffect(() => {
+    if (!slug) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    const loadCategoryAndProducts = async () => {
+      setLoading(true);
+      setProducts([]);
+      setCategory(null);
+      setSubCategory(null);
+      setSelectedFabric('');
+      setSelectedColor('');
+      setPriceRange({ min: 0, max: null });
+
+      try {
+        const categoryRes = await fetch('/api/categories', { cache: 'no-store', signal });
+        if (categoryRes.ok) {
+          const categories = await categoryRes.json();
+          const foundCategory = Array.isArray(categories)
+            ? categories.find((cat) => cat.slug === slug)
+            : null;
+
+          if (foundCategory) {
+            if (!cancelled) setCategory(foundCategory);
+
+            const productsRes = await fetch(
+              `/api/admin/products?category=${encodeURIComponent(foundCategory._id)}&status=published`,
+              { cache: 'no-store', signal }
+            );
+            if (productsRes.ok && !cancelled) {
+              const data = await productsRes.json();
+              if (!cancelled) setProducts(Array.isArray(data) ? data : []);
+            }
+          } else {
+            const subCategoryRes = await fetch('/api/sub-categories', { cache: 'no-store', signal });
+            if (subCategoryRes.ok) {
+              const subCategories = await subCategoryRes.json();
+              const foundSubCategory = Array.isArray(subCategories)
+                ? subCategories.find((sub) => sub.slug === slug)
+                : null;
+
+              if (foundSubCategory && !cancelled) {
+                setSubCategory(foundSubCategory);
+                if (foundSubCategory.category && Array.isArray(categories)) {
+                  const parentCategory = categories.find(
+                    (cat) =>
+                      cat._id === foundSubCategory.category._id ||
+                      cat._id === foundSubCategory.category
+                  );
+                  if (parentCategory) {
+                    setCategory(parentCategory);
+                  }
                 }
-              }
-              
-              // Fetch products by subcategory
-              const productsRes = await fetch(`/api/admin/products?subCategory=${foundSubCategory._id}&status=published`);
-              if (productsRes.ok) {
-                const data = await productsRes.json();
-                setProducts(Array.isArray(data) ? data : []);
+
+                const productsRes = await fetch(
+                  `/api/admin/products?subCategory=${encodeURIComponent(foundSubCategory._id)}&status=published`,
+                  { cache: 'no-store', signal }
+                );
+                if (productsRes.ok && !cancelled) {
+                  const data = await productsRes.json();
+                  if (!cancelled) setProducts(Array.isArray(data) ? data : []);
+                }
               }
             }
           }
         }
+      } catch (error) {
+        if (error?.name === 'AbortError' || cancelled) return;
+        console.error('Error fetching data:', error);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    } catch (error) {
-      console.error('Error fetching data:', error);
-    } finally {
-      setLoading(false);
-    }
+    };
+
+    loadCategoryAndProducts();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [slug]);
 
-  const applyFilters = useCallback(() => {
+  const filteredProducts = useMemo(() => {
     let filtered = [...products];
 
-    // Filter by fabric
     if (selectedFabric) {
-      filtered = filtered.filter(p => 
+      filtered = filtered.filter((p) =>
         p.description?.fabric?.toLowerCase().includes(selectedFabric.toLowerCase())
       );
     }
 
-    // Filter by color
     if (selectedColor) {
-      filtered = filtered.filter(p => 
-        p.variations?.some(v => 
+      filtered = filtered.filter((p) =>
+        p.variations?.some((v) =>
           v.color?.toLowerCase().includes(selectedColor.toLowerCase())
         )
       );
     }
 
-    // Filter by price range
-    filtered = filtered.filter(p => {
+    filtered = filtered.filter((p) => {
       const price = p.price?.salePrice || p.price?.regularPrice || 0;
-      return price >= priceRange.min && price <= priceRange.max;
+      const meetsMin = price >= (priceRange.min || 0);
+      const meetsMax = priceRange.max == null ? true : price <= priceRange.max;
+      return meetsMin && meetsMax;
     });
 
-    setFilteredProducts(filtered);
-    
-    // Update active filters
-    const filters = [];
-    if (selectedFabric) filters.push({ type: 'Fabric', value: selectedFabric, onRemove: () => setSelectedFabric('') });
-    if (selectedColor) filters.push({ type: 'Colour', value: selectedColor, onRemove: () => setSelectedColor('') });
-    setActiveFilters(filters);
+    return filtered;
   }, [products, selectedFabric, selectedColor, priceRange]);
 
-  useEffect(() => {
-    fetchCategoryAndProducts();
-  }, [fetchCategoryAndProducts]);
-
-  useEffect(() => {
-    applyFilters();
-  }, [applyFilters]);
+  const activeFilters = useMemo(() => {
+    const filters = [];
+    if (selectedFabric)
+      filters.push({ type: 'Fabric', value: selectedFabric, onRemove: () => setSelectedFabric('') });
+    if (selectedColor)
+      filters.push({ type: 'Colour', value: selectedColor, onRemove: () => setSelectedColor('') });
+    return filters;
+  }, [selectedFabric, selectedColor]);
 
   // Get unique values for filters
-  const uniqueFabrics = [...new Set(
-    products.map(p => p.description?.fabric).filter(Boolean)
-  )].sort();
+  const uniqueFabrics = useMemo(
+    () => [...new Set(products.map((p) => p.description?.fabric).filter(Boolean))].sort(),
+    [products]
+  );
 
-  const uniqueColors = [...new Set(
-    products.flatMap(p => p.variations?.map(v => v.color) || []).filter(Boolean)
-  )].sort();
-
-  const maxPrice = Math.max(...products.map(p => p.price?.salePrice || p.price?.regularPrice || 0), 100000);
-  const minPrice = Math.min(...products.map(p => p.price?.salePrice || p.price?.regularPrice || 0), 0);
+  const uniqueColors = useMemo(
+    () =>
+      [...new Set(products.flatMap((p) => p.variations?.map((v) => v.color) || []).filter(Boolean))].sort(),
+    [products]
+  );
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white py-12">
+      <div className="min-h-screen bg-white py-10">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
-          <div className="text-center text-gray-400">Loading...</div>
+          <div className="h-4 w-48 bg-gray-100 animate-pulse mb-8" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <div key={i} className="space-y-3">
+                <div className="aspect-[3/4] bg-gray-100 animate-pulse" />
+                <div className="h-3.5 w-3/4 bg-gray-100 animate-pulse" />
+                <div className="h-3 w-1/3 bg-gray-100 animate-pulse" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -169,9 +197,9 @@ export default function CategoryProductsPage({ params: routeParams }) {
       {/* Filters Section */}
       <div className="bg-white border-b border-gray-200 py-4">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-center gap-4 flex-wrap">
-              <span className="text-sm font-medium text-gray-700">Filters:</span>
+          <div className="flex items-center justify-between flex-wrap gap-2 md:gap-4">
+            <div className="flex items-center gap-2 md:gap-4 flex-wrap">
+              <span className="hidden md:inline text-sm font-medium text-gray-700">Filters:</span>
               <button
                 onClick={() => setShowFilters(!showFilters)}
                 className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50"
@@ -210,7 +238,7 @@ export default function CategoryProductsPage({ params: routeParams }) {
                 onClick={() => {
                   setSelectedFabric('');
                   setSelectedColor('');
-                  setPriceRange({ min: 0, max: 100000 });
+                  setPriceRange({ min: 0, max: null });
                 }}
                 className="text-sm text-gray-600 hover:text-gray-900 underline"
               >
@@ -298,8 +326,13 @@ export default function CategoryProductsPage({ params: routeParams }) {
                 <label className="block text-xs font-medium text-gray-700 mb-2">Max Price (৳)</label>
                 <input
                   type="number"
-                  value={priceRange.max}
-                  onChange={(e) => setPriceRange({ ...priceRange, max: parseInt(e.target.value) || maxPrice })}
+                  value={priceRange.max ?? ''}
+                  onChange={(e) =>
+                    setPriceRange({
+                      ...priceRange,
+                      max: e.target.value ? parseInt(e.target.value, 10) : null,
+                    })
+                  }
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-black"
                 />
               </div>
@@ -316,7 +349,7 @@ export default function CategoryProductsPage({ params: routeParams }) {
               <p className="text-gray-500">No products found</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
               {filteredProducts.map((product) => (
                 <ProductCard key={product._id} product={product} />
               ))}
