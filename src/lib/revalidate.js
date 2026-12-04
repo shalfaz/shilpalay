@@ -2,11 +2,11 @@ import { revalidatePath } from 'next/cache';
 import { clearCache } from '@/lib/cache';
 
 /**
- * Bust cached storefront pages after CMS mutations.
- * Local `next dev` always shows fresh data; Vercel prerenders/caches without this.
+ * Bust cached storefront pages, layouts, and in-memory API caches immediately after CMS mutations.
  */
 export function revalidateStorefront() {
   clearCache();
+  revalidatePath('/', 'layout');
   revalidatePath('/');
   revalidatePath('/whats-new');
   revalidatePath('/trending');
