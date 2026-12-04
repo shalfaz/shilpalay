@@ -19,7 +19,7 @@ export async function GET(req) {
       if (cached) {
         return NextResponse.json(cached, {
           headers: {
-            'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+            'Cache-Control': 'no-store, max-age=0',
             'X-Cache': 'HIT',
           },
         });
@@ -38,9 +38,7 @@ export async function GET(req) {
 
     return NextResponse.json(categories, {
       headers: {
-        'Cache-Control': admin
-          ? 'private, no-store'
-          : 'public, s-maxage=300, stale-while-revalidate=600',
+        'Cache-Control': 'no-store, max-age=0',
         'X-Cache': 'MISS',
       },
     });

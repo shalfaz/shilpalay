@@ -75,9 +75,18 @@ export async function PUT(req, { params }) {
     await connectDB();
 
     // Validate required fields
-    if (!data.name || !data.sku || !data.category || !data.price?.regularPrice || !data.images?.thumbnail) {
+    const missingFields = [];
+    if (!data.name?.trim()) missingFields.push('Product Name');
+    if (!data.sku?.trim()) missingFields.push('SKU');
+    if (!data.category) missingFields.push('Main Category');
+    if (data.price?.regularPrice === undefined || data.price?.regularPrice === null || Number(data.price.regularPrice) <= 0) {
+      missingFields.push('Regular Price (must be > 0)');
+    }
+    if (!data.images?.thumbnail?.trim()) missingFields.push('Thumbnail Image');
+
+    if (missingFields.length > 0) {
       return NextResponse.json(
-        { message: 'Missing required fields' },
+        { message: `Missing or invalid required fields: ${missingFields.join(', ')}` },
         { status: 400 }
       );
     }

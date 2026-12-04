@@ -5,16 +5,18 @@ import SubCategory from '@/models/SubCategory';
 import ChildCategory from '@/models/ChildCategory';
 import { getCache, setCache } from '@/lib/cache';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
-    // Check cache first (navigation changes infrequently)
+    // Check in-memory cache first (instantly cleared by revalidateStorefront() on any admin mutation)
     const cacheKey = 'navigation';
     const cached = getCache(cacheKey);
     
     if (cached) {
       return NextResponse.json(cached, {
         headers: {
-          'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=1200',
+          'Cache-Control': 'no-store, max-age=0',
           'X-Cache': 'HIT',
         },
       });
@@ -77,6 +79,7 @@ export async function GET() {
         _id: category._id.toString(),
         name: category.name,
         slug: category.slug,
+        image: category.image || '',
         sections: sections
       };
     });
@@ -87,7 +90,7 @@ export async function GET() {
     return NextResponse.json(navigation, {
       status: 200,
       headers: {
-        'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=1200',
+        'Cache-Control': 'no-store, max-age=0',
         'X-Cache': 'MISS',
       },
     });

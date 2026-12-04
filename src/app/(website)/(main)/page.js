@@ -20,8 +20,16 @@ export default async function Home() {
   const homepageBanners = filterBannersByPosition(banners, 'Homepage Banner');
   const offerBanners = filterBannersByPosition(banners, 'Offer Banner');
   const featuredBanners = filterBannersByPosition(banners, 'Featured Banner');
-  const topFeaturedBanners = featuredBanners.slice(0, 2);
-  const bottomFeaturedBanners = featuredBanners.slice(2);
+  const getBannerOrder = (banner) => Number(banner?.sortOrder ?? banner?.order);
+  const topFeaturedBanners = featuredBanners
+    .filter((banner) => {
+      const order = getBannerOrder(banner);
+      return order === 1 || order === 2;
+    })
+    .sort((a, b) => getBannerOrder(a) - getBannerOrder(b));
+  const bottomFeaturedBanners = featuredBanners
+    .filter((banner) => getBannerOrder(banner) >= 3)
+    .sort((a, b) => getBannerOrder(a) - getBannerOrder(b));
 
   return (
     <main className="min-h-screen bg-white overflow-x-hidden">

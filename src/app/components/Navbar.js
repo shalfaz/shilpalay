@@ -197,7 +197,7 @@ const Navbar = () => {
   useEffect(() => {
     const fetchNavigation = async () => {
       try {
-        const response = await fetch('/api/navigation');
+        const response = await fetch('/api/navigation', { cache: 'no-store' });
         if (response.ok) {
           const data = await response.json();
           setNavigation(Array.isArray(data) ? data : []);
@@ -231,6 +231,20 @@ const Navbar = () => {
       window.removeEventListener('cartUpdated', updateCartCount);
     };
   }, []);
+
+  const navGapClass =
+    navigation.length <= 4
+      ? 'gap-12 lg:gap-16'
+      : navigation.length <= 6
+        ? 'gap-8 lg:gap-10'
+        : 'gap-5 lg:gap-6';
+
+  const activeMegaCategory = navigation.find(
+    (category) =>
+      category._id === hoveredCategory &&
+      category.sections &&
+      category.sections.length > 0
+  );
 
   return (
     <nav className="w-full bg-white border-b border-gray-200 sticky top-0 z-50 font-sans">
@@ -489,68 +503,118 @@ const Navbar = () => {
               </div>
             </div>
 
-            {/* Nav Links with Mega Menu */}
-            <nav className="hidden lg:flex items-center space-x-6 mt-1 relative" ref={categoryMenuRef}>
+            {/* Bottom Row: Nav Links with Mega Menu */}
+            <nav
+              className={`hidden lg:flex items-center ${navGapClass} mt-1 relative`}
+              ref={categoryMenuRef}
+            >
               {loadingCategories ? (
                 <div className="text-[15px] text-gray-400 font-normal">Loading...</div>
               ) : (
-                navigation.map((category) => (
-                  <div
-                    key={category._id}
-                    className="relative"
-                    onMouseEnter={() => handleCategoryMouseEnter(category._id)}
-                    onMouseLeave={handleCategoryMouseLeave}
-                  >
-                    <Link 
-                      href={`/${category.slug}`}
-                      className="text-[15px] hover:text-orange-600 transition-colors tracking-tight whitespace-nowrap py-2 block"
+                navigation.map((category) => {
+                  const isActive = hoveredCategory === category._id;
+                  return (
+                    <div
+                      key={category._id}
+                      className="relative"
+                      onMouseEnter={() => handleCategoryMouseEnter(category._id)}
+                      onMouseLeave={handleCategoryMouseLeave}
                     >
-                      {category.name}
-                    </Link>
-                    
-                    {hoveredCategory === category._id && category.sections && category.sections.length > 0 && (
-                      <div 
-                        ref={megaMenuRef}
-                        className="absolute top-full left-0 pt-2 bg-transparent z-50"
-                        onMouseEnter={handleMegaMenuMouseEnter}
-                        onMouseLeave={handleMegaMenuMouseLeave}
-                        style={{ pointerEvents: 'auto' }}
+                      <Link 
+                        href={`/${category.slug}`}
+                        onClick={() => setHoveredCategory(null)}
+                        className={`text-[15px] transition-colors tracking-tight whitespace-nowrap py-2 block border-b-2 ${
+                          isActive
+                            ? 'border-[#E85D2A] text-black'
+                            : 'border-transparent text-gray-800 hover:text-black'
+                        }`}
                       >
-                        <div className="bg-white border border-gray-200 shadow-xl rounded-md py-6 min-w-[800px] max-w-[1200px]">
-                          <div className="grid grid-cols-4 gap-8 px-8">
-                            {category.sections.map((section, idx) => (
-                              <div key={idx} className="flex flex-col">
-                                <Link
-                                  href={`/category/${category.slug}/${section.slug || section.title.toLowerCase().replace(/\s+/g, '-')}`}
-                                  className="font-bold text-gray-900 mb-4 text-sm uppercase tracking-wider hover:text-orange-600 transition-colors block"
-                                >
-                                  {section.title}
-                                </Link>
-                                <ul className="space-y-2.5">
-                                  {section.items?.map((item, itemIdx) => (
-                                    <li key={itemIdx}>
-                                      <Link
-                                        href={`/category/${category.slug}/${section.slug || section.title.toLowerCase().replace(/\s+/g, '-')}/${item.slug}`}
-                                        className="text-sm text-gray-600 hover:text-orange-600 transition-colors block py-1"
-                                      >
-                                        {item.label}
-                                      </Link>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))
+                        {category.name}
+                      </Link>
+                    </div>
+                  );
+                })
               )}
             </nav>
           </div>
         </div>
       </div>
+
+      {/* Full-Width Desktop Editorial Mega Menu */}
+      {activeMegaCategory && (
+        <div
+          ref={megaMenuRef}
+          className="hidden lg:block absolute left-0 right-0 w-full top-full bg-white border-t border-gray-200 shadow-lg rounded-none z-50"
+          onMouseEnter={handleMegaMenuMouseEnter}
+          onMouseLeave={handleMegaMenuMouseLeave}
+        >
+          <div className="max-w-[1360px] mx-auto px-8 py-8">
+            <div className="grid grid-cols-5 gap-8 items-start">
+              {/* First 4 Columns: Masonry-Stacked Sub-Categories & Child Items */}
+              <div className="col-span-4 columns-4 gap-8">
+                {activeMegaCategory.sections.map((section, idx) => {
+                  const sectionSlug =
+                    section.slug || section.title.toLowerCase().replace(/\s+/g, '-');
+                  return (
+                    <div key={idx} className="break-inside-avoid mb-5">
+                      <Link
+                        href={`/category/${activeMegaCategory.slug}/${sectionSlug}`}
+                        onClick={() => setHoveredCategory(null)}
+                        className="text-xs font-bold tracking-wider uppercase text-gray-900 hover:text-[#E85D2A] transition-colors mb-2 block"
+                      >
+                        {section.title}
+                      </Link>
+                      {section.items && section.items.length > 0 && (
+                        <ul className="space-y-0.5">
+                          {section.items.map((item, itemIdx) => (
+                            <li key={itemIdx}>
+                              <Link
+                                href={`/category/${activeMegaCategory.slug}/${sectionSlug}/${item.slug}`}
+                                onClick={() => setHoveredCategory(null)}
+                                className="text-sm text-gray-600 hover:text-black transition-colors block py-1"
+                              >
+                                {item.label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 5th Column: Parent Category Editorial Preview Image */}
+              <div className="col-span-1">
+                <Link
+                  href={`/${activeMegaCategory.slug}`}
+                  onClick={() => setHoveredCategory(null)}
+                  className="group block"
+                >
+                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-gray-100">
+                    {activeMegaCategory.image ? (
+                      <Image
+                        src={activeMegaCategory.image}
+                        alt={activeMegaCategory.name}
+                        fill
+                        sizes="260px"
+                        className="object-cover object-top w-full transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs uppercase tracking-widest text-gray-400">
+                        {activeMegaCategory.name}
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-2.5 text-xs font-semibold uppercase tracking-wider text-gray-800 group-hover:text-[#E85D2A] transition-colors">
+                    Explore {activeMegaCategory.name}
+                  </p>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Search Modal */}
       {isMobileSearchOpen && (

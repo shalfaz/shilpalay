@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import {
-  Truck,
+  Wallet,
   Smartphone,
   ChevronDown,
   Tag,
@@ -785,42 +785,47 @@ export default function CheckoutPage() {
                   <div
                     className={`border transition-colors duration-200 ${
                       paymentMethod === 'COD'
-                        ? 'border-black bg-neutral-50/70'
-                        : 'border-[#e5e7eb] bg-white hover:border-gray-400'
+                        ? 'border-black bg-gray-50/60'
+                        : 'border-gray-200 bg-white hover:border-gray-400'
                     }`}
                   >
-                    <label className="flex items-start gap-3.5 p-4 sm:p-5 cursor-pointer">
-                      <span className="mt-0.5 flex items-center justify-center w-4 h-4 rounded-full border border-black shrink-0">
-                        {paymentMethod === 'COD' && (
-                          <span className="w-2 h-2 rounded-full bg-black" />
-                        )}
-                      </span>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="COD"
-                        checked={paymentMethod === 'COD'}
-                        onChange={() => {
-                          setPaymentMethod('COD');
-                          setBkashErrors({ bkashNumber: '', trxId: '' });
-                        }}
-                        className="sr-only"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <Truck className="w-4 h-4 text-gray-800 stroke-[1.75]" />
+                    <label className="flex items-center justify-between gap-4 p-4 sm:p-5 cursor-pointer">
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <span className="mt-0.5 flex items-center justify-center w-4 h-4 rounded-full border border-black shrink-0">
+                          {paymentMethod === 'COD' && (
+                            <span className="w-2 h-2 rounded-full bg-black" />
+                          )}
+                        </span>
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value="COD"
+                          checked={paymentMethod === 'COD'}
+                          onChange={() => {
+                            setPaymentMethod('COD');
+                            setBkashErrors({ bkashNumber: '', trxId: '' });
+                          }}
+                          className="sr-only"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <Wallet className="w-4 h-4 text-gray-800 stroke-[1.75] shrink-0" />
                             <span className="text-xs sm:text-sm font-semibold uppercase tracking-[0.1em] text-gray-900">
                               Cash on Delivery (COD)
                             </span>
                           </div>
-                          <span className="text-[10px] uppercase tracking-[0.15em] px-2 py-0.5 border border-gray-300 text-gray-700 font-medium">
-                            Default
-                          </span>
+                          <p className="mt-1.5 text-xs text-gray-600 leading-relaxed">
+                            Pay with cash upon delivery at your doorstep.
+                          </p>
                         </div>
-                        <p className="mt-1.5 text-xs text-gray-600 leading-relaxed">
-                          Pay with cash upon delivery at your doorstep.
-                        </p>
+                      </div>
+                      <div className="shrink-0 flex items-center rounded px-2 py-0.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src="/logo/cod_logo.jpg"
+                          alt="Cash on Delivery"
+                          className="h-8 w-auto object-contain mix-blend-multiply"
+                        />
                       </div>
                     </label>
                   </div>
@@ -829,39 +834,44 @@ export default function CheckoutPage() {
                   <div
                     className={`border transition-colors duration-200 ${
                       paymentMethod === 'BKASH'
-                        ? 'border-black bg-neutral-50/70'
-                        : 'border-[#e5e7eb] bg-white hover:border-gray-400'
+                        ? 'border-black bg-gray-50/60'
+                        : 'border-gray-200 bg-white hover:border-gray-400'
                     }`}
                   >
-                    <label className="flex items-start gap-3.5 p-4 sm:p-5 cursor-pointer">
-                      <span className="mt-0.5 flex items-center justify-center w-4 h-4 rounded-full border border-black shrink-0">
-                        {paymentMethod === 'BKASH' && (
-                          <span className="w-2 h-2 rounded-full bg-black" />
-                        )}
-                      </span>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="BKASH"
-                        checked={paymentMethod === 'BKASH'}
-                        onChange={() => setPaymentMethod('BKASH')}
-                        className="sr-only"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <Smartphone className="w-4 h-4 text-[#E2136E] stroke-[1.75]" />
+                    <label className="flex items-center justify-between gap-4 p-4 sm:p-5 cursor-pointer">
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <span className="mt-0.5 flex items-center justify-center w-4 h-4 rounded-full border border-black shrink-0">
+                          {paymentMethod === 'BKASH' && (
+                            <span className="w-2 h-2 rounded-full bg-black" />
+                          )}
+                        </span>
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value="BKASH"
+                          checked={paymentMethod === 'BKASH'}
+                          onChange={() => setPaymentMethod('BKASH')}
+                          className="sr-only"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <Smartphone className="w-4 h-4 text-[#E2136E] stroke-[1.75] shrink-0" />
                             <span className="text-xs sm:text-sm font-semibold uppercase tracking-[0.1em] text-gray-900">
                               bKash Payment
                             </span>
                           </div>
-                          <span className="text-[10px] uppercase tracking-[0.15em] px-2.5 py-0.5 bg-[#E2136E]/10 text-[#E2136E] border border-[#E2136E]/25 font-semibold">
-                            bKash
-                          </span>
+                          <p className="mt-1.5 text-xs text-gray-600 leading-relaxed">
+                            Pay securely via bKash {BKASH_PAYMENT_TYPE} and enter your Transaction ID below.
+                          </p>
                         </div>
-                        <p className="mt-1.5 text-xs text-gray-600 leading-relaxed">
-                          Pay securely via bKash {BKASH_PAYMENT_TYPE} and enter your Transaction ID below.
-                        </p>
+                      </div>
+                      <div className="shrink-0 flex items-center rounded bg-white px-2 py-0.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src="/logo/bkash_logo.png"
+                          alt="bKash"
+                          className="h-8 w-auto object-contain"
+                        />
                       </div>
                     </label>
 

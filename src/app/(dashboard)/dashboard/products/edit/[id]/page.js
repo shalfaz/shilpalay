@@ -219,19 +219,19 @@ export default function EditProductPage() {
 
   // Fetch categories
   useEffect(() => {
-    fetch('/api/categories')
+    fetch('/api/categories?admin=1', { cache: 'no-store' })
       .then(res => res.json())
-      .then(data => setCategories(data.filter(cat => cat.status === 'Active')))
+      .then(data => setCategories(Array.isArray(data) ? data.filter(cat => cat.status === 'Active') : []))
       .catch(err => console.error('Error fetching categories:', err));
   }, []);
 
   // Fetch sub-categories when category changes
   useEffect(() => {
     if (watchedCategory) {
-      fetch(`/api/sub-categories?category=${watchedCategory}`)
+      fetch(`/api/sub-categories?category=${watchedCategory}`, { cache: 'no-store' })
         .then(res => res.json())
         .then(data => {
-          setSubCategories(data.filter(sub => sub.status === 'Active'));
+          setSubCategories(Array.isArray(data) ? data.filter(sub => sub.status === 'Active') : []);
           // Don't reset subCategory if it's already set
           if (!watch('subCategory')) {
             setValue('subCategory', null);
@@ -248,10 +248,10 @@ export default function EditProductPage() {
   // Fetch child-categories when sub-category changes
   useEffect(() => {
     if (watchedSubCategory) {
-      fetch(`/api/child-categories?subCategory=${watchedSubCategory}`)
+      fetch(`/api/child-categories?subCategory=${watchedSubCategory}`, { cache: 'no-store' })
         .then(res => res.json())
         .then(data => {
-          setChildCategories(data.filter(child => child.status === 'Active'));
+          setChildCategories(Array.isArray(data) ? data.filter(child => child.status === 'Active') : []);
           // Don't reset childCategory if it's already set
           if (!watch('childCategory')) {
             setValue('childCategory', null);
@@ -286,19 +286,19 @@ export default function EditProductPage() {
         body: formData,
       });
 
-      if (res.ok) {
-        const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) {
         if (type === 'thumbnail') {
-          setValue('images.thumbnail', data.url);
+          setValue('images.thumbnail', data.url, { shouldValidate: true });
         } else if (type === 'gallery') {
           const currentGallery = watchedGallery || [];
-          setValue('images.gallery', [...currentGallery, data.url]);
+          setValue('images.gallery', [...currentGallery, data.url], { shouldValidate: true });
         }
       } else {
-        throw new Error('Failed to upload image');
+        throw new Error(data.message || data.error || 'Failed to upload image');
       }
     } catch (error) {
-      Swal.fire('Error', 'Failed to upload image', 'error');
+      Swal.fire('Upload Error', error.message || 'Failed to upload image', 'error');
     } finally {
       setUploading(false);
     }
@@ -316,6 +316,50 @@ export default function EditProductPage() {
     return { discount, percent };
   };
 
+  const collectValidationMessages = (errObj, prefix = '') => {
+    const list = [];
+    if (!errObj || typeof errObj !== 'object') return list;
+    for (const [key, val] of Object.entries(errObj)) {
+      if (!val) continue;
+      const path = prefix ? `${prefix}.${key}` : key;
+      if (typeof val.message === 'string' && val.message) {
+        list.push({ path, message: val.message });
+      } else if (typeof val === 'object') {
+        list.push(...collectValidationMessages(val, path));
+      }
+    }
+    return list;
+  };
+
+  const onInvalid = (formErrors) => {
+    const items = collectValidationMessages(formErrors);
+    const first = items[0];
+
+    if (first?.path) {
+      const el =
+        document.querySelector(`[name="${first.path}"]`) ||
+        (first.path === 'images.thumbnail' ? document.getElementById('thumbnail-upload') : null);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.focus?.();
+      }
+    }
+
+    const htmlList =
+      items.length > 0
+        ? `<ul style="text-align:left;margin:0;padding-left:18px;font-size:13px;line-height:1.6">${items
+            .map((item) => `<li>${item.message}</li>`)
+            .join('')}</ul>`
+        : 'Please fill in all required product fields before saving.';
+
+    Swal.fire({
+      icon: 'error',
+      title: 'Please fix the required fields',
+      html: htmlList,
+      confirmButtonColor: '#000',
+    });
+  };
+
   const onSubmit = async (data) => {
     setLoading(true);
     try {
@@ -325,15 +369,30 @@ export default function EditProductPage() {
         body: JSON.stringify(data),
       });
 
+      const result = await res.json().catch(() => ({}));
       if (res.ok) {
-        Swal.fire('Success', 'Product updated successfully', 'success');
-        router.push(`/dashboard/products`);
+        await Swal.fire({
+          icon: 'success',
+          title: 'Product Updated',
+          text: 'Product updated successfully',
+          timer: 1500,
+          showConfirmButton: false,
+        });
+        router.push('/dashboard/products');
+        router.refresh();
       } else {
-        const error = await res.json();
-        throw new Error(error.message || 'Failed to update product');
+        const detail = Array.isArray(result.errors) && result.errors.length > 0
+          ? `${result.message || 'Validation error'}: ${result.errors.join(', ')}`
+          : result.message || result.error || 'Failed to update product';
+        throw new Error(detail);
       }
     } catch (error) {
-      Swal.fire('Error', error.message, 'error');
+      Swal.fire({
+        icon: 'error',
+        title: 'Could Not Update Product',
+        text: error.message || 'Failed to update product',
+        confirmButtonColor: '#000',
+      });
     } finally {
       setLoading(false);
     }
@@ -358,7 +417,7 @@ export default function EditProductPage() {
           <p className="text-sm text-gray-500 mt-1">Update product information</p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left Column */}
             <div className="lg:col-span-2 space-y-6">

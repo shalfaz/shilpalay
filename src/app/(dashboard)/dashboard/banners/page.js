@@ -315,15 +315,20 @@ export default function BannerListPage() {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 overflow-y-auto p-4">
+          <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden my-auto">
+            <div className="flex justify-between items-center px-6 py-4 border-b border-gray-100 shrink-0">
               <h3 className="text-lg font-bold">{editingId ? 'Edit Banner' : 'Add New Banner'}</h3>
-              <button type="button" onClick={closeModal} disabled={uploading || saving}>
+              <button
+                type="button"
+                onClick={closeModal}
+                disabled={uploading || saving}
+                className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto flex-1 px-6 py-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Title (Optional)</label>
                 <input
