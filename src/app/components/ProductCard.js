@@ -1,6 +1,6 @@
 "use client";
 
-import Image from 'next/image';
+import OptimizedImage from './ui/OptimizedImage';
 import Link from 'next/link';
 import { Heart, ShoppingBag } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -114,15 +114,18 @@ const ProductCard = ({ product }) => {
   return (
     <Link 
       href={`/product/${product.slug || product._id}`}
+      prefetch={true}
       className="group block"
     >
       <div className="relative aspect-[3/4] overflow-hidden mb-2 bg-gray-100">
         {product.images?.thumbnail ? (
-          <Image
+          <OptimizedImage
             src={product.images.thumbnail}
             alt={product.name}
             fill
+            sizePreset="card"
             className="object-cover group-hover:scale-105 transition-transform duration-300"
+            quality={75}
           />
         ) : (
           <div className="w-full h-full bg-gray-200 flex items-center justify-center">
@@ -159,15 +162,15 @@ const ProductCard = ({ product }) => {
       </div>
       
       <div className="space-y-0.5">
-        <h3 className="text-xs font-medium text-gray-800 group-hover:text-[#e5c100] transition-colors line-clamp-2">
+        <h3 className="text-[11px] sm:text-xs font-medium text-gray-800 group-hover:text-[#e5c100] transition-colors line-clamp-2 leading-snug">
           {product.name}
         </h3>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-semibold text-gray-900">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-xs font-semibold text-gray-900 tabular-nums">
             Tk {displayPrice.toFixed(2)}
           </span>
           {originalPrice && (
-            <span className="text-[10px] text-gray-500 line-through">
+            <span className="text-[10px] text-gray-500 line-through tabular-nums">
               Tk {originalPrice.toFixed(2)}
             </span>
           )}

@@ -15,8 +15,10 @@ export async function GET(req) {
     if (category) query.category = category;
 
     const subCategories = await SubCategory.find(query)
-      .populate('category', 'name')
-      .sort({ sortOrder: 1, createdAt: -1 });
+      .select('name slug category status image sortOrder createdAt')
+      .populate('category', 'name slug')
+      .sort({ sortOrder: 1, createdAt: -1 })
+      .lean();
 
     return NextResponse.json(subCategories, {
       headers: { 'Cache-Control': 'private, no-store' },

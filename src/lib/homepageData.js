@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache';
 import connectDB from '@/lib/db';
 import Banner from '@/models/Banner';
 import Category from '@/models/Category';
@@ -7,12 +8,8 @@ function serialize(docs) {
   return JSON.parse(JSON.stringify(docs));
 }
 
-/**
- * Fetch all homepage media/data on the server so images can start
- * loading with the HTML instead of waiting for client waterfalls.
- */
-export async function getHomepageData() {
-  try {
+const fetchHomepageDataCached = unstable_cache(
+  async () => {
     await connectDB();
 
     const [banners, categories, whatsNewProducts] = await Promise.all([
@@ -31,7 +28,7 @@ export async function getHomepageData() {
         status: 'published',
         'flags.whatsNew': true,
       })
-        .select('name slug price images inventory flags')
+        .select('name slug price images.thumbnail inventory flags')
         .sort({ createdAt: -1 })
         .limit(16)
         .lean(),
@@ -42,6 +39,21 @@ export async function getHomepageData() {
       categories: serialize(categories),
       whatsNewProducts: serialize(whatsNewProducts),
     };
+  },
+  ['homepage-data'],
+  {
+    tags: ['storefront'],
+    revalidate: 300,
+  }
+);
+
+/**
+ * Fetch all homepage media/data on the server with tag-based Next.js caching.
+ * Automatically invalidated via revalidateTag('storefront') on admin mutations.
+ */
+export async function getHomepageData() {
+  try {
+    return await fetchHomepageDataCached();
   } catch (error) {
     console.error('Failed to load homepage data:', error);
     return {

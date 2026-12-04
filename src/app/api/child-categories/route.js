@@ -16,15 +16,17 @@ export async function GET(req) {
     if (subCategory) query.subCategory = subCategory;
 
     const childCategories = await ChildCategory.find(query)
+      .select('name slug subCategory status sortOrder createdAt')
       .populate({
         path: 'subCategory',
-        select: 'name category',
+        select: 'name slug category',
         populate: {
           path: 'category',
-          select: 'name',
+          select: 'name slug',
         },
       })
-      .sort({ sortOrder: 1, createdAt: -1 });
+      .sort({ sortOrder: 1, createdAt: -1 })
+      .lean();
 
     return NextResponse.json(childCategories, {
       headers: { 'Cache-Control': 'private, no-store' },

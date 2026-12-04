@@ -8,9 +8,8 @@ import OfferBanner from "../../components/OfferBanner";
 import FeaturedBanners from "../../components/FeaturedBanners";
 import { getHomepageData, filterBannersByPosition } from "@/lib/homepageData";
 
-// CMS-driven page: always fetch fresh Mongo data on Vercel (local next dev already does).
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+// Tag-cached storefront homepage (invalidated immediately via revalidateTag('storefront') on admin edits).
+export const revalidate = 300;
 
 export default async function Home() {
   const { banners, categories, whatsNewProducts } = await getHomepageData();

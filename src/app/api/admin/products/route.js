@@ -58,11 +58,21 @@ export async function GET(req) {
       }
     }
     
-    const products = await Product.find(query)
+    const isStorefrontListing = status === 'published';
+
+    let productQuery = Product.find(query)
       .populate('category', 'name slug')
       .populate('subCategory', 'name slug')
       .populate('childCategory', 'name slug')
       .sort({ createdAt: -1 });
+
+    if (isStorefrontListing) {
+      productQuery = productQuery.select(
+        'name slug sku category subCategory childCategory collection brand price variations inventory images.thumbnail description.fabric tags flags status createdAt'
+      );
+    }
+
+    const products = await productQuery.lean();
     
     // Convert to plain objects
     const productsData = products.map(product => ({
@@ -86,24 +96,23 @@ export async function GET(req) {
       collection: product.collection,
       brand: product.brand,
       price: {
-        regularPrice: product.price.regularPrice,
-        salePrice: product.price.salePrice,
-        discountType: product.price.discountType,
+        regularPrice: product.price?.regularPrice,
+        salePrice: product.price?.salePrice,
+        discountType: product.price?.discountType,
       },
       variations: product.variations || [],
       inventory: {
-        totalStock: product.inventory.totalStock,
-        lowStockAlert: product.inventory.lowStockAlert,
-        availability: product.inventory.availability,
+        totalStock: product.inventory?.totalStock ?? 0,
+        lowStockAlert: product.inventory?.lowStockAlert ?? 10,
+        availability: product.inventory?.availability || 'in_stock',
       },
       images: {
-        thumbnail: product.images.thumbnail,
-        gallery: product.images.gallery || [],
-        video: product.images.video || '',
+        thumbnail: product.images?.thumbnail || '',
+        gallery: product.images?.gallery || [],
+        video: product.images?.video || '',
       },
       description: product.description,
-      shipping: product.shipping,
-      seo: product.seo,
+      ...(isStorefrontListing ? {} : { shipping: product.shipping, seo: product.seo }),
       tags: product.tags || [],
       flags: product.flags,
       status: product.status,

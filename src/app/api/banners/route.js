@@ -78,12 +78,14 @@ export async function GET(req) {
     }
 
     const banners = await Banner.find(query)
+      .select('title image link status sortOrder position category createdAt updatedAt')
       .populate({
         path: 'category',
         select: 'name slug',
         strictPopulate: false,
       })
-      .sort({ sortOrder: 1, createdAt: -1 });
+      .sort({ sortOrder: 1, createdAt: -1 })
+      .lean();
 
     const bannersData = banners.map(serializeBanner);
 
