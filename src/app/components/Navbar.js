@@ -8,15 +8,16 @@ import { useState, useRef, useEffect } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { getCartCount } from '@/lib/cart';
 
-const Navbar = () => {
+const Navbar = ({ initialCategories = [] }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
-  const [navigation, setNavigation] = useState([]);
+  const [navigation, setNavigation] = useState(
+    Array.isArray(initialCategories) ? initialCategories : []
+  );
   const [hoveredCategory, setHoveredCategory] = useState(null);
   const [expandedCategories, setExpandedCategories] = useState({});
-  const [loadingCategories, setLoadingCategories] = useState(true);
   const [cartCount, setCartCount] = useState(0);
   const hoverTimeoutRef = useRef(null);
   
@@ -193,29 +194,32 @@ const Navbar = () => {
     router.push('/');
   };
 
-  // ক্যাটাগরি ফেচিং
+  // Sync server-preloaded categories or fetch fallback if empty
   useEffect(() => {
+    if (Array.isArray(initialCategories) && initialCategories.length > 0) {
+      setNavigation(initialCategories);
+      return;
+    }
+
+    let cancelled = false;
     const fetchNavigation = async () => {
       try {
         const response = await fetch('/api/navigation', {
           next: { tags: ['storefront'], revalidate: 300 },
         });
-        if (response.ok) {
+        if (response.ok && !cancelled) {
           const data = await response.json();
           setNavigation(Array.isArray(data) ? data : []);
-        } else {
-          console.error('Failed to fetch navigation:', response.status, response.statusText);
-          setNavigation([]);
         }
       } catch (error) {
         console.error('Error fetching navigation:', error);
-        setNavigation([]);
-      } finally {
-        setLoadingCategories(false);
       }
     };
     fetchNavigation();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [initialCategories]);
 
   // Cart count management
   useEffect(() => {
@@ -510,34 +514,30 @@ const Navbar = () => {
               className={`hidden lg:flex items-center ${navGapClass} mt-1 relative`}
               ref={categoryMenuRef}
             >
-              {loadingCategories ? (
-                <div className="text-[15px] text-gray-400 font-normal">Loading...</div>
-              ) : (
-                navigation.map((category) => {
-                  const isActive = hoveredCategory === category._id;
-                  return (
-                    <div
-                      key={category._id}
-                      className="relative"
-                      onMouseEnter={() => handleCategoryMouseEnter(category._id)}
-                      onMouseLeave={handleCategoryMouseLeave}
+              {navigation.map((category) => {
+                const isActive = hoveredCategory === category._id;
+                return (
+                  <div
+                    key={category._id}
+                    className="relative"
+                    onMouseEnter={() => handleCategoryMouseEnter(category._id)}
+                    onMouseLeave={handleCategoryMouseLeave}
+                  >
+                    <Link 
+                      href={`/${category.slug}`}
+                      prefetch={true}
+                      onClick={() => setHoveredCategory(null)}
+                      className={`text-[15px] transition-colors tracking-tight whitespace-nowrap py-2 block border-b-2 ${
+                        isActive
+                          ? 'border-[#E85D2A] text-black'
+                          : 'border-transparent text-gray-800 hover:text-black'
+                      }`}
                     >
-                      <Link 
-                        href={`/${category.slug}`}
-                        prefetch={true}
-                        onClick={() => setHoveredCategory(null)}
-                        className={`text-[15px] transition-colors tracking-tight whitespace-nowrap py-2 block border-b-2 ${
-                          isActive
-                            ? 'border-[#E85D2A] text-black'
-                            : 'border-transparent text-gray-800 hover:text-black'
-                        }`}
-                      >
-                        {category.name}
-                      </Link>
-                    </div>
-                  );
-                })
-              )}
+                      {category.name}
+                    </Link>
+                  </div>
+                );
+              })}
             </nav>
           </div>
         </div>
