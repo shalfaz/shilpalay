@@ -7,7 +7,12 @@ import { Plus, X } from 'lucide-react';
 import { addToCart } from '@/lib/cart';
 import Swal from 'sweetalert2';
 
-const SimpleProductCard = ({ product, priority = false, editorialOverlay = false }) => {
+const SimpleProductCard = ({
+  product,
+  priority = false,
+  editorialOverlay = false,
+  onInfoToggle,
+}) => {
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const displayPrice = product.price?.salePrice || product.price?.regularPrice || 0;
   const formattedPrice = Number(displayPrice).toLocaleString('en-BD', {
@@ -90,6 +95,7 @@ const SimpleProductCard = ({ product, priority = false, editorialOverlay = false
               e.preventDefault();
               e.stopPropagation();
               setIsInfoOpen(true);
+              onInfoToggle?.(product._id, true);
             }}
             className="absolute bottom-3 left-3 z-10 w-9 h-9 bg-white/90 hover:bg-white text-gray-900 rounded-full flex items-center justify-center shadow-sm transition-all cursor-pointer"
             aria-label={`Quick info for ${product.name}`}
@@ -116,6 +122,7 @@ const SimpleProductCard = ({ product, priority = false, editorialOverlay = false
                 e.preventDefault();
                 e.stopPropagation();
                 setIsInfoOpen(false);
+                onInfoToggle?.(product._id, false);
               }}
               className="mt-2.5 w-7 h-7 rounded-full border border-gray-200 bg-white hover:bg-gray-100 text-gray-800 flex items-center justify-center transition-colors cursor-pointer"
               aria-label={`Close info for ${product.name}`}
