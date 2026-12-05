@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import PageContent from '@/models/PageContent';
+import { revalidateStorefront } from '@/lib/revalidate';
 
 // GET all page contents or filter by category/pageType
 export async function GET(req) {
@@ -58,6 +59,7 @@ export async function POST(req) {
     const pageContent = new PageContent(data);
     await pageContent.save();
 
+    revalidateStorefront();
     return NextResponse.json(pageContent, { status: 201 });
   } catch (error) {
     console.error('Error creating page content:', error);

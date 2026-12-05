@@ -4,6 +4,7 @@ import PromotionalSection from '@/models/PromotionalSection';
 import mongoose from 'mongoose';
 import { getServerSession } from 'next-auth';
 import authOptions from '@/lib/auth';
+import { revalidateStorefront } from '@/lib/revalidate';
 
 export async function GET(req, { params }) {
   try {
@@ -18,7 +19,8 @@ export async function GET(req, { params }) {
     }
 
     const section = await PromotionalSection.findById(id)
-      .populate('category', 'name slug');
+      .populate('category', 'name slug')
+      .lean();
 
     if (!section) {
       return NextResponse.json(
@@ -71,6 +73,7 @@ export async function PUT(req, { params }) {
       );
     }
 
+    revalidateStorefront();
     return NextResponse.json(section);
   } catch (error) {
     console.error('Error updating promotional section:', error);
@@ -110,6 +113,7 @@ export async function DELETE(req, { params }) {
       );
     }
 
+    revalidateStorefront();
     return NextResponse.json({ message: 'Promotional section deleted successfully' });
   } catch (error) {
     console.error('Error deleting promotional section:', error);

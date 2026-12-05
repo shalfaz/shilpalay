@@ -25,7 +25,14 @@ export default async function MainCategoryPage({ params }) {
     return <NotFoundPage />;
   }
 
-  const { category, pageContent } = await getMainCategoryPageData(slug);
+  const {
+    category,
+    pageContent,
+    subCategories,
+    categoryBanners,
+    recommendedProducts,
+    trendingProducts,
+  } = await getMainCategoryPageData(slug);
 
   if (!category) {
     return <NotFoundPage />;
@@ -36,6 +43,10 @@ export default async function MainCategoryPage({ params }) {
       pageContent={pageContent}
       categoryId={category._id?.toString() || category._id}
       categorySlug={category.slug}
+      initialSubCategories={subCategories}
+      initialCategoryBanners={categoryBanners}
+      initialRecommendedProducts={recommendedProducts}
+      initialTrendingProducts={trendingProducts}
     />
   );
 }

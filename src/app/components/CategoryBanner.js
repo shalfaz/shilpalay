@@ -5,29 +5,33 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
-const CategoryBanner = ({ categoryId }) => {
-  const [categoryBanners, setCategoryBanners] = useState([]);
+const CategoryBanner = ({ categoryId, initialBanners = null }) => {
+  const [categoryBanners, setCategoryBanners] = useState(
+    Array.isArray(initialBanners) ? initialBanners : []
+  );
   const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialBanners === null);
 
   useEffect(() => {
+    if (initialBanners !== null) {
+      return;
+    }
+
     let isMounted = true;
 
     const fetchBanners = async () => {
       if (!categoryId) {
-        setTimeout(() => {
-          if (isMounted) {
-            setCategoryBanners([]);
-            setLoading(false);
-          }
-        }, 0);
+        if (isMounted) {
+          setCategoryBanners([]);
+          setLoading(false);
+        }
         return;
       }
 
-      setLoading(true);
-
       try {
-        const res = await fetch(`/api/banners?category=${categoryId}`);
+        const res = await fetch(`/api/banners?category=${categoryId}`, {
+          next: { tags: ['storefront'], revalidate: 300 },
+        });
         const data = await res.json();
         
         if (!isMounted) return;
@@ -58,7 +62,7 @@ const CategoryBanner = ({ categoryId }) => {
     return () => {
       isMounted = false;
     };
-  }, [categoryId]);
+  }, [categoryId, initialBanners]);
 
   // Auto-rotate banners if multiple exist
   useEffect(() => {
