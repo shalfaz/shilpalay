@@ -40,8 +40,7 @@ export default function ResponsiveBannerSlider({
   const activeIndex = count > 0 ? currentIndex % count : 0;
   const showFullImage = imageFit === 'contain';
   const resolvedImageClass =
-    imageClassName ||
-    (showFullImage ? 'object-contain object-center' : 'object-cover object-center');
+    imageClassName || 'w-full h-full object-cover object-center';
   const resolvedOverlay =
     overlayClassName !== undefined
       ? overlayClassName
@@ -113,7 +112,7 @@ export default function ResponsiveBannerSlider({
   if (loading) {
     return (
       <div
-        className={`relative w-full ${showFullImage ? 'min-h-[180px] aspect-[16/9]' : aspectClass} ${backgroundClassName} animate-pulse`}
+        className={`relative w-full ${showFullImage ? 'h-[250px] sm:h-[320px] md:h-auto md:aspect-[16/9]' : aspectClass} ${backgroundClassName} animate-pulse`}
       />
     );
   }
@@ -125,7 +124,7 @@ export default function ResponsiveBannerSlider({
   return (
     <section
       className={`relative w-full overflow-hidden ${backgroundClassName} select-none touch-pan-y m-0 ${
-        showFullImage ? '' : aspectClass
+        showFullImage ? 'h-[250px] sm:h-[320px] md:h-auto' : aspectClass
       }`}
       role="region"
       aria-roledescription="carousel"
@@ -147,15 +146,15 @@ export default function ResponsiveBannerSlider({
         maxWidth: '100%',
       }}
     >
-      {/* Looklify-style spacer: keeps natural image height so the full creative shows */}
+      {/* Looklify-style spacer: keeps natural image height on desktop so the full creative shows */}
       {showFullImage && firstImage && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={getOptimizedImageUrl(firstImage, { width: 1600, quality: 'auto', format: 'auto' })}
+          src={getOptimizedImageUrl(firstImage, { width: 1920, quality: 'auto', format: 'auto' })}
           alt=""
           aria-hidden="true"
           loading={priorityFirst ? 'eager' : 'lazy'}
-          className="block w-full h-auto opacity-0 pointer-events-none select-none"
+          className="hidden md:block w-full h-auto opacity-0 pointer-events-none select-none"
           draggable={false}
         />
       )}
