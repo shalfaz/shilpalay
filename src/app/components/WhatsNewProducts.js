@@ -209,12 +209,14 @@ const WhatsNewProducts = ({ categoryId = null, products: initialProducts = null 
   return (
     <section className="py-8 sm:py-12 bg-white">
       <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
-        <h2 className="text-xl sm:text-2xl font-bold text-center mb-6 sm:mb-10 uppercase tracking-wide">
-          WHAT&apos;S NEW
-        </h2>
+        <div className="mb-6 sm:mb-10 text-center">
+          <h2 className="text-xl md:text-2xl font-bold tracking-wider uppercase text-gray-900 antialiased">
+            WHAT&apos;S NEW
+          </h2>
+        </div>
 
         {/* Mobile Slideshow (< md): 1 full-width centered card per slide with arrows, swipe & dots */}
-        <div className="md:hidden">
+        <div className="md:hidden isolate">
           <div
             className="relative overflow-hidden"
             onTouchStart={handleTouchStart}
