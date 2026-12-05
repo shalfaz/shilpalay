@@ -1,10 +1,34 @@
 "use client";
 
-import { useEffect, useState, useMemo, use } from 'react';
+import { useEffect, useState, useMemo, useCallback, use } from 'react';
 import Link from 'next/link';
 import ProductCard from '@/app/components/ProductCard';
 import PageLayout from '@/app/components/PageLayout';
 import { ChevronDown, X, Filter } from 'lucide-react';
+
+async function fetchJsonWithRetry(url, { signal, retries = 1 } = {}) {
+  let lastError = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, { signal });
+      if (!res.ok) {
+        if (res.status >= 500 && attempt < retries) {
+          await new Promise((r) => setTimeout(r, 600));
+          continue;
+        }
+        throw new Error(`Request failed (${res.status})`);
+      }
+      return await res.json();
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 600));
+      }
+    }
+  }
+  throw lastError || new Error('Failed to load data');
+}
 
 const DynamicCategoryPage = ({ params }) => {
   const { slug } = use(params);
@@ -12,12 +36,14 @@ const DynamicCategoryPage = ({ params }) => {
   const slugSegments = useMemo(() => (slugKey ? slugKey.split('/') : []), [slugKey]);
 
   const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasFetched, setHasFetched] = useState(false);
   const [category, setCategory] = useState(null);
   const [subCategory, setSubCategory] = useState(null);
   const [childCategory, setChildCategory] = useState(null);
   const [pageContent, setPageContent] = useState(null);
   const [error, setError] = useState(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   // Filter states (only for product listing)
   const [showFilters, setShowFilters] = useState(false);
@@ -28,6 +54,10 @@ const DynamicCategoryPage = ({ params }) => {
 
   const isMainCategoryOnly = slugSegments.length === 1;
 
+  const handleRetry = useCallback(() => {
+    setReloadNonce((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     if (slugSegments.length === 0) return;
 
@@ -36,7 +66,8 @@ const DynamicCategoryPage = ({ params }) => {
     const { signal } = controller;
 
     const loadData = async () => {
-      setLoading(true);
+      setIsLoading(true);
+      setHasFetched(false);
       setError(null);
       setProducts([]);
       setCategory(null);
@@ -48,28 +79,27 @@ const DynamicCategoryPage = ({ params }) => {
       setPriceRange({ min: 0, max: null });
 
       try {
-        const categoryRes = await fetch('/api/categories', { cache: 'no-store', signal });
-        if (!categoryRes.ok) throw new Error('Failed to fetch categories');
-        const categories = await categoryRes.json();
-        const foundCategory = Array.isArray(categories)
-          ? categories.find((cat) => cat.slug === slugSegments[0])
-          : null;
-
-        if (!foundCategory) {
-          throw new Error('Category not found');
-        }
-
-        if (cancelled) return;
-        setCategory(foundCategory);
-
         if (slugSegments.length === 1) {
-          const contentRes = await fetch(
-            `/api/page-content/by-slug?slug=${encodeURIComponent(slugSegments[0])}&pageType=category`,
-            { cache: 'no-store', signal }
-          );
+          const [catData, contentRes] = await Promise.all([
+            fetchJsonWithRetry(
+              `/api/products?categorySlug=${encodeURIComponent(slugSegments[0])}&status=published`,
+              { signal, retries: 1 }
+            ),
+            fetch(
+              `/api/page-content/by-slug?slug=${encodeURIComponent(slugSegments[0])}&pageType=category`,
+              { signal }
+            ).catch(() => null),
+          ]);
+
           if (cancelled) return;
 
-          if (contentRes.ok) {
+          if (!catData?.category) {
+            throw new Error('Category not found');
+          }
+
+          setCategory(catData.category);
+
+          if (contentRes && contentRes.ok) {
             const content = await contentRes.json();
             if (!cancelled) setPageContent(content);
           } else if (!cancelled) {
@@ -84,79 +114,40 @@ const DynamicCategoryPage = ({ params }) => {
               newsletter: { enabled: true },
             });
           }
+          if (!cancelled) setHasFetched(true);
           return;
         }
 
-        const categoryId = foundCategory._id;
-        let subCategoryId = null;
-        let childCategoryId = null;
-
-        // Resolve sub-category slug first
-        if (slugSegments.length > 1) {
-          const subCategoryRes = await fetch(
-            `/api/sub-categories?category=${encodeURIComponent(foundCategory._id)}`,
-            { cache: 'no-store', signal }
-          );
-          if (subCategoryRes.ok) {
-            const subCategories = await subCategoryRes.json();
-            const foundSubCategory = Array.isArray(subCategories)
-              ? subCategories.find((sub) => sub.slug === slugSegments[1])
-              : null;
-
-            if (foundSubCategory && !cancelled) {
-              setSubCategory(foundSubCategory);
-              subCategoryId = foundSubCategory._id;
-
-              // Resolve child-category slug if present
-              if (slugSegments.length > 2) {
-                const childCategoryRes = await fetch(
-                  `/api/child-categories?subCategory=${encodeURIComponent(foundSubCategory._id)}`,
-                  { cache: 'no-store', signal }
-                );
-                if (childCategoryRes.ok) {
-                  const childCategories = await childCategoryRes.json();
-                  const foundChildCategory = Array.isArray(childCategories)
-                    ? childCategories.find((child) => child.slug === slugSegments[2])
-                    : null;
-                  if (foundChildCategory && !cancelled) {
-                    setChildCategory(foundChildCategory);
-                    childCategoryId = foundChildCategory._id;
-                  }
-                }
-              }
-            }
-          }
-        }
-
-        // Fetch products only AFTER category / subCategory / childCategory resolution completes
+        // Single-round-trip server-side slug resolution + product fetch (no waterfall)
         const queryParams = new URLSearchParams();
-        if (childCategoryId) {
-          queryParams.append('childCategory', childCategoryId);
-        } else if (subCategoryId) {
-          queryParams.append('subCategory', subCategoryId);
-        } else {
-          queryParams.append('category', categoryId);
-        }
+        queryParams.append('categorySlug', slugSegments[0]);
+        if (slugSegments[1]) queryParams.append('subCategorySlug', slugSegments[1]);
+        if (slugSegments[2]) queryParams.append('childCategorySlug', slugSegments[2]);
         queryParams.append('status', 'published');
 
-        const productsRes = await fetch(`/api/admin/products?${queryParams.toString()}`, {
-          cache: 'no-store',
+        const data = await fetchJsonWithRetry(`/api/products?${queryParams.toString()}`, {
           signal,
+          retries: 1,
         });
 
-        if (productsRes.ok && !cancelled) {
-          const data = await productsRes.json();
-          if (!cancelled) {
-            setProducts(Array.isArray(data) ? data : []);
-          }
+        if (cancelled) return;
+
+        if (!data?.category && !data?.subCategory) {
+          throw new Error('Category not found');
         }
+
+        setCategory(data.category || null);
+        setSubCategory(data.subCategory || null);
+        setChildCategory(data.childCategory || null);
+        setProducts(Array.isArray(data.products) ? data.products : []);
+        setHasFetched(true);
       } catch (err) {
         if (err?.name === 'AbortError' || cancelled) return;
         setError(err.message || 'Failed to load category');
         console.error('Failed to fetch page data', err);
       } finally {
         if (!cancelled) {
-          setLoading(false);
+          setIsLoading(false);
         }
       }
     };
@@ -167,7 +158,7 @@ const DynamicCategoryPage = ({ params }) => {
       cancelled = true;
       controller.abort();
     };
-  }, [slugKey, slugSegments]);
+  }, [slugKey, slugSegments, reloadNonce]);
 
   const filteredProducts = useMemo(() => {
     let filtered = [...products];
@@ -236,14 +227,16 @@ const DynamicCategoryPage = ({ params }) => {
     [products]
   );
 
-  if (loading) {
+  // Never show "0 RESULTS / No products found" while loading or before the first fetch completes
+  if (isLoading || (!hasFetched && !error)) {
     return (
-      <div className="min-h-screen bg-white py-10">
+      <div className="min-h-screen bg-white py-8 md:py-10">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
-          <div className="h-4 w-48 bg-gray-100 animate-pulse mb-8" />
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+          <div className="h-4 w-48 bg-gray-100 animate-pulse mb-6" />
+          <div className="h-10 w-full bg-gray-50 border border-gray-100 animate-pulse mb-6" />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="space-y-3">
+              <div key={i} className="space-y-2.5">
                 <div className="aspect-[3/4] bg-gray-100 animate-pulse" />
                 <div className="h-3.5 w-3/4 bg-gray-100 animate-pulse" />
                 <div className="h-3 w-1/3 bg-gray-100 animate-pulse" />
@@ -257,15 +250,22 @@ const DynamicCategoryPage = ({ params }) => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-white py-12">
-        <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
-          <div className="text-center text-red-500">Error: {error}</div>
+      <div className="min-h-screen bg-white py-16">
+        <div className="max-w-[1920px] mx-auto px-4 lg:px-8 text-center">
+          <p className="text-gray-700 text-sm mb-4">{error}</p>
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="px-6 py-2.5 bg-black text-white text-xs uppercase tracking-widest font-medium hover:bg-gray-800 transition-colors cursor-pointer"
+          >
+            Try Again
+          </button>
         </div>
       </div>
     );
   }
 
-  if (!category) {
+  if (!category && !subCategory) {
     return (
       <div className="min-h-screen bg-white py-12">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
@@ -275,7 +275,7 @@ const DynamicCategoryPage = ({ params }) => {
     );
   }
 
-  if (isMainCategoryOnly && pageContent) {
+  if (isMainCategoryOnly && pageContent && category) {
     return (
       <PageLayout
         pageContent={pageContent}
@@ -306,7 +306,7 @@ const DynamicCategoryPage = ({ params }) => {
               <>
                 <span className="mx-2">/</span>
                 <Link
-                  href={`/category/${category.slug}/${subCategory.slug}`}
+                  href={`/category/${category?.slug || slugSegments[0]}/${subCategory.slug}`}
                   className="hover:text-gray-900 transition-colors"
                 >
                   {subCategory.name}
@@ -328,21 +328,22 @@ const DynamicCategoryPage = ({ params }) => {
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           {/* Mobile Result Count */}
           <div className="md:hidden mb-2.5">
-            <span className="text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
+            <span className="text-xs font-medium text-gray-600 uppercase tracking-wider whitespace-nowrap">
               {filteredProducts.length} RESULTS
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 md:gap-4 min-w-0">
-              <span className="hidden md:inline text-sm font-medium text-gray-700 whitespace-nowrap">
+              <span className="hidden md:inline text-sm font-medium text-gray-900 whitespace-nowrap">
                 Filters:
               </span>
               <button
+                type="button"
                 onClick={() => setShowFilters(!showFilters)}
-                className="flex items-center gap-1.5 md:gap-2 px-3 py-1.5 border border-gray-300 rounded text-xs font-medium hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 md:gap-2 px-3 py-1.5 border border-gray-300 rounded text-xs font-medium text-gray-900 bg-white opacity-100 appearance-none hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Filter className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                <Filter className="w-3.5 h-3.5 md:w-4 md:h-4 text-gray-900" />
                 Filters
               </button>
 
@@ -350,11 +351,12 @@ const DynamicCategoryPage = ({ params }) => {
                 {activeFilters.map((filter, idx) => (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => {
                       if (filter.type === 'Fabric') setSelectedFabric('');
                       if (filter.type === 'Colour') setSelectedColor('');
                     }}
-                    className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 rounded-full text-xs hover:bg-gray-200 transition-colors"
+                    className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 text-gray-900 rounded-full text-xs hover:bg-gray-200 transition-colors"
                   >
                     {filter.type}: {filter.value}
                     <X className="w-3 h-3" />
@@ -364,14 +366,15 @@ const DynamicCategoryPage = ({ params }) => {
             </div>
 
             <div className="flex items-center gap-4 shrink-0">
-              <span className="hidden md:inline text-sm text-gray-600 whitespace-nowrap">
+              <span className="hidden md:inline text-sm text-gray-700 whitespace-nowrap">
                 {filteredProducts.length} RESULTS
               </span>
               <div className="relative">
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="appearance-none pl-3 md:pl-4 pr-7 md:pr-8 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:border-black bg-white max-w-[165px] sm:max-w-none"
+                  aria-label="Sort products"
+                  className="text-gray-900 bg-white opacity-100 appearance-none pl-3 md:pl-4 pr-7 md:pr-8 py-1.5 border border-gray-300 rounded text-xs font-medium focus:outline-none focus:border-black max-w-[165px] sm:max-w-none"
                 >
                   <option value="newest">Sort By: Newest</option>
                   <option value="oldest">Sort By: Oldest</option>
@@ -380,7 +383,7 @@ const DynamicCategoryPage = ({ params }) => {
                   <option value="name-asc">Sort By: Name (A-Z)</option>
                   <option value="name-desc">Sort By: Name (Z-A)</option>
                 </select>
-                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 md:w-4 md:h-4 text-gray-400 pointer-events-none" />
+                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 md:w-4 md:h-4 text-gray-700 pointer-events-none" />
               </div>
             </div>
           </div>
@@ -390,11 +393,12 @@ const DynamicCategoryPage = ({ params }) => {
               {activeFilters.map((filter, idx) => (
                 <button
                   key={idx}
+                  type="button"
                   onClick={() => {
                     if (filter.type === 'Fabric') setSelectedFabric('');
                     if (filter.type === 'Colour') setSelectedColor('');
                   }}
-                  className="flex items-center gap-1.5 px-2.5 py-1 bg-gray-100 rounded-full text-xs hover:bg-gray-200 transition-colors"
+                  className="flex items-center gap-1.5 px-2.5 py-1 bg-gray-100 text-gray-900 rounded-full text-xs hover:bg-gray-200 transition-colors"
                 >
                   {filter.type}: {filter.value}
                   <X className="w-3 h-3" />
@@ -410,7 +414,7 @@ const DynamicCategoryPage = ({ params }) => {
                 <select
                   value={selectedColor}
                   onChange={(e) => setSelectedColor(e.target.value)}
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:border-black"
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-900 bg-white opacity-100 appearance-none focus:outline-none focus:border-black"
                 >
                   <option value="">All Colours</option>
                   {uniqueColors.map((color) => (
@@ -426,7 +430,7 @@ const DynamicCategoryPage = ({ params }) => {
                 <select
                   value={selectedFabric}
                   onChange={(e) => setSelectedFabric(e.target.value)}
-                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:border-black"
+                  className="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-900 bg-white opacity-100 appearance-none focus:outline-none focus:border-black"
                 >
                   <option value="">All Fabrics</option>
                   {uniqueFabrics.map((fabric) => (
@@ -447,7 +451,7 @@ const DynamicCategoryPage = ({ params }) => {
                     onChange={(e) =>
                       setPriceRange({ ...priceRange, min: parseInt(e.target.value, 10) || 0 })
                     }
-                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:border-black"
+                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:border-black"
                   />
                   <input
                     type="number"
@@ -459,7 +463,7 @@ const DynamicCategoryPage = ({ params }) => {
                         max: e.target.value ? parseInt(e.target.value, 10) : null,
                       })
                     }
-                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:border-black"
+                    className="w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:border-black"
                   />
                 </div>
               </div>

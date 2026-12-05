@@ -10,7 +10,8 @@ export default function CategoryProductsPage({ params: routeParams }) {
   const slug = params.slug;
 
   const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasFetched, setHasFetched] = useState(false);
   const [category, setCategory] = useState(null);
   const [subCategory, setSubCategory] = useState(null);
 
@@ -27,7 +28,8 @@ export default function CategoryProductsPage({ params: routeParams }) {
     const { signal } = controller;
 
     const loadCategoryAndProducts = async () => {
-      setLoading(true);
+      setIsLoading(true);
+      setHasFetched(false);
       setProducts([]);
       setCategory(null);
       setSubCategory(null);
@@ -36,62 +38,37 @@ export default function CategoryProductsPage({ params: routeParams }) {
       setPriceRange({ min: 0, max: null });
 
       try {
-        const categoryRes = await fetch('/api/categories', { cache: 'no-store', signal });
-        if (categoryRes.ok) {
-          const categories = await categoryRes.json();
-          const foundCategory = Array.isArray(categories)
-            ? categories.find((cat) => cat.slug === slug)
-            : null;
+        // Single-round-trip server-side resolution (try categorySlug first, fallback to subCategorySlug)
+        let res = await fetch(
+          `/api/products?categorySlug=${encodeURIComponent(slug)}&status=published`,
+          { signal }
+        );
+        let data = res.ok ? await res.json() : null;
 
-          if (foundCategory) {
-            if (!cancelled) setCategory(foundCategory);
-
-            const productsRes = await fetch(
-              `/api/admin/products?category=${encodeURIComponent(foundCategory._id)}&status=published`,
-              { cache: 'no-store', signal }
-            );
-            if (productsRes.ok && !cancelled) {
-              const data = await productsRes.json();
-              if (!cancelled) setProducts(Array.isArray(data) ? data : []);
-            }
-          } else {
-            const subCategoryRes = await fetch('/api/sub-categories', { cache: 'no-store', signal });
-            if (subCategoryRes.ok) {
-              const subCategories = await subCategoryRes.json();
-              const foundSubCategory = Array.isArray(subCategories)
-                ? subCategories.find((sub) => sub.slug === slug)
-                : null;
-
-              if (foundSubCategory && !cancelled) {
-                setSubCategory(foundSubCategory);
-                if (foundSubCategory.category && Array.isArray(categories)) {
-                  const parentCategory = categories.find(
-                    (cat) =>
-                      cat._id === foundSubCategory.category._id ||
-                      cat._id === foundSubCategory.category
-                  );
-                  if (parentCategory) {
-                    setCategory(parentCategory);
-                  }
-                }
-
-                const productsRes = await fetch(
-                  `/api/admin/products?subCategory=${encodeURIComponent(foundSubCategory._id)}&status=published`,
-                  { cache: 'no-store', signal }
-                );
-                if (productsRes.ok && !cancelled) {
-                  const data = await productsRes.json();
-                  if (!cancelled) setProducts(Array.isArray(data) ? data : []);
-                }
-              }
+        if (!cancelled && (!data?.category || (data.products?.length === 0 && !data.category))) {
+          const subRes = await fetch(
+            `/api/products?subCategorySlug=${encodeURIComponent(slug)}&status=published`,
+            { signal }
+          );
+          if (subRes.ok) {
+            const subData = await subRes.json();
+            if (subData?.subCategory) {
+              data = subData;
             }
           }
         }
+
+        if (!cancelled && data) {
+          setCategory(data.category || null);
+          setSubCategory(data.subCategory || null);
+          setProducts(Array.isArray(data.products) ? data.products : []);
+        }
+        if (!cancelled) setHasFetched(true);
       } catch (error) {
         if (error?.name === 'AbortError' || cancelled) return;
         console.error('Error fetching data:', error);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
@@ -150,13 +127,13 @@ export default function CategoryProductsPage({ params: routeParams }) {
     [products]
   );
 
-  if (loading) {
+  if (isLoading || !hasFetched) {
     return (
       <div className="min-h-screen bg-white py-10">
         <div className="max-w-[1920px] mx-auto px-4 lg:px-8">
           <div className="h-4 w-48 bg-gray-100 animate-pulse mb-8" />
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
-            {Array.from({ length: 10 }).map((_, i) => (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+            {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="space-y-3">
                 <div className="aspect-[3/4] bg-gray-100 animate-pulse" />
                 <div className="h-3.5 w-3/4 bg-gray-100 animate-pulse" />
