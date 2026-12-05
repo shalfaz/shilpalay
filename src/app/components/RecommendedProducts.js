@@ -5,34 +5,43 @@ import SimpleProductCard from './SimpleProductCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
-const RecommendedProducts = ({ categoryId = null }) => {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+const RecommendedProducts = ({ categoryId = null, initialProducts = null }) => {
+  const [products, setProducts] = useState(
+    Array.isArray(initialProducts) ? initialProducts : []
+  );
+  const [loading, setLoading] = useState(initialProducts === null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const productsPerPage = 4;
 
   useEffect(() => {
-    fetchProducts();
-  }, [categoryId]);
+    if (initialProducts !== null) return;
 
-  const fetchProducts = async () => {
-    try {
-      let url = '/api/admin/products?status=published&recommended=true';
-      // Filter by category if categoryId is provided
-      if (categoryId) {
-        url += `&category=${categoryId}`;
+    let cancelled = false;
+    const fetchProducts = async () => {
+      try {
+        let url = '/api/admin/products?status=published&recommended=true';
+        if (categoryId) {
+          url += `&category=${categoryId}`;
+        }
+        const res = await fetch(url, {
+          next: { tags: ['storefront'], revalidate: 300 },
+        });
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setProducts(Array.isArray(data) ? data : []);
+        }
+      } catch (error) {
+        console.error('Error fetching recommended products:', error);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        setProducts(Array.isArray(data) ? data : []);
-      }
-    } catch (error) {
-      console.error('Error fetching recommended products:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+
+    fetchProducts();
+    return () => {
+      cancelled = true;
+    };
+  }, [categoryId, initialProducts]);
 
   const nextSlide = () => {
     if (products.length <= productsPerPage) return;

@@ -8,7 +8,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { getCartCount } from '@/lib/cart';
 
-const Navbar = ({ initialCategories = [] }) => {
+const Navbar = ({ initialCategories = [], logoUrl = '/logo/logo.png', siteName = 'Shilpalay' }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
@@ -259,9 +259,17 @@ const Navbar = ({ initialCategories = [] }) => {
           
           {/* Logo */}
           <div className="flex-shrink-0 mr-8 lg:mr-10">
-            <Link href="/">
+            <Link href="/" prefetch={true}>
               <div className="relative w-[60px] h-[50px] lg:w-[80px] lg:h-[90px]">
-                <Image src="/logo/logo.png" alt="Logo" fill className="object-contain" priority />
+                <Image
+                  src={logoUrl || '/logo/logo.png'}
+                  alt={`${siteName} Logo`}
+                  fill
+                  sizes="(max-width: 1024px) 60px, 80px"
+                  className="object-contain"
+                  priority
+                  fetchPriority="high"
+                />
               </div>
             </Link>
           </div>

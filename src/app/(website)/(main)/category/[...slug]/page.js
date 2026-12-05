@@ -15,7 +15,14 @@ export default async function DynamicCategoryPage({ params }) {
 
   // 1-segment route (/category/women): render category landing PageLayout
   if (slugSegments.length === 1) {
-    const { category, pageContent } = await getMainCategoryPageData(slugSegments[0]);
+    const {
+      category,
+      pageContent,
+      subCategories,
+      categoryBanners,
+      recommendedProducts,
+      trendingProducts,
+    } = await getMainCategoryPageData(slugSegments[0]);
     if (!category) {
       return <NotFoundPage />;
     }
@@ -25,6 +32,10 @@ export default async function DynamicCategoryPage({ params }) {
         pageContent={pageContent}
         categoryId={category._id?.toString() || category._id}
         categorySlug={category.slug}
+        initialSubCategories={subCategories}
+        initialCategoryBanners={categoryBanners}
+        initialRecommendedProducts={recommendedProducts}
+        initialTrendingProducts={trendingProducts}
       />
     );
   }

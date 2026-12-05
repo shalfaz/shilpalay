@@ -1,15 +1,18 @@
 import { NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import PageContent from '@/models/PageContent';
+import { revalidateStorefront } from '@/lib/revalidate';
 
 // GET single page content by ID
 export async function GET(req, { params }) {
   try {
     await connectDB();
-    const pageContent = await PageContent.findById(params.id)
+    const { id } = await params;
+    const pageContent = await PageContent.findById(id)
       .populate('category', 'name slug')
       .populate('subCategory', 'name slug')
-      .populate('childCategory', 'name slug');
+      .populate('childCategory', 'name slug')
+      .lean();
 
     if (!pageContent) {
       return NextResponse.json(
@@ -50,6 +53,7 @@ export async function PUT(req, { params }) {
       );
     }
 
+    revalidateStorefront();
     return NextResponse.json(pageContent);
   } catch (error) {
     console.error('Error updating page content:', error);
@@ -73,6 +77,7 @@ export async function DELETE(req, { params }) {
       );
     }
 
+    revalidateStorefront();
     return NextResponse.json({ message: 'Page content deleted successfully' });
   } catch (error) {
     console.error('Error deleting page content:', error);

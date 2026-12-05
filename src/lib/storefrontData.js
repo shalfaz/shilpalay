@@ -1,6 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import mongoose from 'mongoose';
 import connectDB from '@/lib/db';
+import Banner from '@/models/Banner';
 import Category from '@/models/Category';
 import SubCategory from '@/models/SubCategory';
 import ChildCategory from '@/models/ChildCategory';
@@ -109,11 +110,27 @@ export async function getNavigationTree() {
   }
 }
 
+export async function getSiteSettings() {
+  return {
+    siteName: 'Shilpalay',
+    logoUrl: '/logo/logo.png',
+  };
+}
+
 const fetchMainCategoryPageCached = unstable_cache(
   async (rawSlug) => {
     await connectDB();
     const slug = String(rawSlug || '').trim();
-    if (!slug) return { category: null, pageContent: null };
+    if (!slug) {
+      return {
+        category: null,
+        pageContent: null,
+        subCategories: [],
+        categoryBanners: [],
+        recommendedProducts: [],
+        trendingProducts: [],
+      };
+    }
 
     const rx = exactCaseInsensitive(slug);
     const foundCategory = await Category.findOne({
@@ -123,17 +140,63 @@ const fetchMainCategoryPageCached = unstable_cache(
       .lean();
 
     if (!foundCategory) {
-      return { category: null, pageContent: null };
+      return {
+        category: null,
+        pageContent: null,
+        subCategories: [],
+        categoryBanners: [],
+        recommendedProducts: [],
+        trendingProducts: [],
+      };
     }
 
-    const content = await PageContent.findOne({
-      slug: exactCaseInsensitive(foundCategory.slug),
-      pageType: 'category',
-    }).lean();
+    const categoryObjId = foundCategory._id;
+
+    const [content, subCategories, categoryBanners, recommendedProducts, trendingProducts] =
+      await Promise.all([
+        PageContent.findOne({
+          slug: exactCaseInsensitive(foundCategory.slug),
+          pageType: 'category',
+        }).lean(),
+        SubCategory.find({ category: categoryObjId, status: 'Active' })
+          .select('name slug image sortOrder status')
+          .sort({ sortOrder: 1, createdAt: 1 })
+          .lean(),
+        Banner.find({
+          status: 'Active',
+          position: 'Category Banner',
+          $or: [{ category: categoryObjId }, { category: categoryObjId.toString() }],
+        })
+          .select('title image link status sortOrder position')
+          .sort({ sortOrder: 1, createdAt: -1 })
+          .lean(),
+        Product.find({
+          category: categoryObjId,
+          status: 'published',
+          'flags.recommended': true,
+        })
+          .select('name slug price images.thumbnail inventory flags')
+          .sort({ createdAt: -1 })
+          .limit(12)
+          .lean(),
+        Product.find({
+          category: categoryObjId,
+          status: 'published',
+          'flags.trending': true,
+        })
+          .select('name slug price images.thumbnail inventory flags')
+          .sort({ createdAt: -1 })
+          .limit(12)
+          .lean(),
+      ]);
 
     return {
-      category: serialize({ ...foundCategory, _id: foundCategory._id.toString() }),
+      category: serialize({ ...foundCategory, _id: categoryObjId.toString() }),
       pageContent: content ? serialize(content) : DEFAULT_CATEGORY_PAGE_CONTENT,
+      subCategories: serialize(subCategories),
+      categoryBanners: serialize(categoryBanners),
+      recommendedProducts: serialize(recommendedProducts),
+      trendingProducts: serialize(trendingProducts),
     };
   },
   ['storefront-main-category-page'],
@@ -148,7 +211,14 @@ export async function getMainCategoryPageData(slug) {
     return await fetchMainCategoryPageCached(slug);
   } catch (error) {
     console.error('Failed to load main category page:', error);
-    return { category: null, pageContent: null };
+    return {
+      category: null,
+      pageContent: null,
+      subCategories: [],
+      categoryBanners: [],
+      recommendedProducts: [],
+      trendingProducts: [],
+    };
   }
 }
 

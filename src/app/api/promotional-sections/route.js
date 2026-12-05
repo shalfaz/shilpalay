@@ -3,6 +3,7 @@ import connectDB from '@/lib/db';
 import PromotionalSection from '@/models/PromotionalSection';
 import { getServerSession } from 'next-auth';
 import authOptions from '@/lib/auth';
+import { revalidateStorefront } from '@/lib/revalidate';
 
 export async function GET(req) {
   try {
@@ -69,6 +70,7 @@ export async function POST(req) {
     const section = new PromotionalSection(body);
     await section.save();
 
+    revalidateStorefront();
     return NextResponse.json(section, { status: 201 });
   } catch (error) {
     console.error('Error creating promotional section:', error);

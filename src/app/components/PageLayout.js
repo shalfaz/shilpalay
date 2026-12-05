@@ -8,27 +8,37 @@ import CategoryBanner from './CategoryBanner';
 import TrendingProducts from './TrendingProducts';
 import RecommendedProducts from './RecommendedProducts';
 
-const PageLayout = ({ pageContent, categoryId, categorySlug }) => {
-  const [subCategories, setSubCategories] = useState([]);
+const PageLayout = ({
+  pageContent,
+  categoryId,
+  categorySlug,
+  initialSubCategories = null,
+  initialCategoryBanners = null,
+  initialRecommendedProducts = null,
+  initialTrendingProducts = null,
+}) => {
+  const [subCategories, setSubCategories] = useState(initialSubCategories || []);
   const [categories, setCategories] = useState([]);
-  const [currentHeroIndex, setCurrentHeroIndex] = useState(0);
 
-  // Fetch categories or subcategories for category grid
+  // Only fetch client-side if initial server data was not passed
   useEffect(() => {
     if (categoryId) {
-      // For category pages, fetch subcategories
-      fetch(`/api/sub-categories?category=${categoryId}`)
+      if (initialSubCategories !== null) return;
+      fetch(`/api/sub-categories?category=${categoryId}`, {
+        next: { tags: ['storefront'], revalidate: 300 },
+      })
         .then(res => res.json())
-        .then(data => setSubCategories(data.filter(sub => sub.status === 'Active')))
+        .then(data => setSubCategories(Array.isArray(data) ? data.filter(sub => sub.status === 'Active') : []))
         .catch(err => console.error('Error fetching subcategories:', err));
     } else {
-      // For homepage, fetch main categories
-      fetch(`/api/categories`)
+      fetch(`/api/categories`, {
+        next: { tags: ['storefront'], revalidate: 300 },
+      })
         .then(res => res.json())
-        .then(data => setCategories(data.filter(cat => cat.status === 'Active')))
+        .then(data => setCategories(Array.isArray(data) ? data.filter(cat => cat.status === 'Active') : []))
         .catch(err => console.error('Error fetching categories:', err));
     }
-  }, [categoryId]);
+  }, [categoryId, initialSubCategories]);
 
   if (!pageContent) {
     return <div className="text-center py-20">Loading...</div>;
@@ -352,11 +362,21 @@ const PageLayout = ({ pageContent, categoryId, categorySlug }) => {
 
   return (
     <main className="min-h-screen bg-white">
-      {categoryId ? <CategoryBanner categoryId={categoryId} /> : renderHero()}
+      {categoryId ? (
+        <CategoryBanner categoryId={categoryId} initialBanners={initialCategoryBanners} />
+      ) : (
+        renderHero()
+      )}
       {renderCategoryGrid()}
       {renderFeaturedCollections()}
-      <RecommendedProducts categoryId={categoryId} />
-      <TrendingProducts categoryId={categoryId} />
+      <RecommendedProducts
+        categoryId={categoryId}
+        initialProducts={initialRecommendedProducts}
+      />
+      <TrendingProducts
+        categoryId={categoryId}
+        initialProducts={initialTrendingProducts}
+      />
       {renderPromoBanner()}
       {renderTwoColumnBanners()}
       {renderNewsletter()}
