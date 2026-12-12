@@ -175,7 +175,7 @@ const fetchMainCategoryPageCached = unstable_cache(
           status: 'published',
           'flags.recommended': true,
         })
-          .select('name slug price images.thumbnail inventory flags')
+          .select('_id name slug price images.thumbnail inventory flags')
           .sort({ createdAt: -1 })
           .limit(12)
           .lean(),
@@ -184,7 +184,7 @@ const fetchMainCategoryPageCached = unstable_cache(
           status: 'published',
           'flags.trending': true,
         })
-          .select('name slug price images.thumbnail inventory flags')
+          .select('_id name slug price images.thumbnail inventory flags')
           .sort({ createdAt: -1 })
           .limit(12)
           .lean(),
@@ -448,7 +448,7 @@ const fetchCategoryListingCached = unstable_cache(
 
     const products = await Product.find(productQuery)
       .select(
-        'name slug sku category subCategory childCategory collection brand price variations inventory images.thumbnail description.fabric description.workType tags flags status createdAt'
+        '_id name slug sku category subCategory childCategory collection brand price variations inventory images.thumbnail description.fabric description.workType tags flags status createdAt'
       )
       .populate('category', 'name slug')
       .populate('subCategory', 'name slug')

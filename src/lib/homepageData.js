@@ -28,7 +28,7 @@ const fetchHomepageDataCached = unstable_cache(
         status: 'published',
         'flags.whatsNew': true,
       })
-        .select('name slug price images.thumbnail inventory flags')
+        .select('_id name slug price images.thumbnail inventory flags')
         .sort({ createdAt: -1 })
         .limit(16)
         .lean(),
@@ -37,7 +37,10 @@ const fetchHomepageDataCached = unstable_cache(
     return {
       banners: serialize(banners),
       categories: serialize(categories),
-      whatsNewProducts: serialize(whatsNewProducts),
+      whatsNewProducts: whatsNewProducts.map((product) => ({
+        ...serialize(product),
+        _id: product._id.toString(),
+      })),
     };
   },
   ['homepage-data'],

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import connectDB from '@/lib/db';
-import Product from '@/models/Product';
+import { getProductBySlugOrId } from '@/lib/productData';
 
 export async function GET(req) {
   try {
@@ -14,12 +13,7 @@ export async function GET(req) {
       );
     }
 
-    await connectDB();
-
-    const product = await Product.findOne({ slug, status: 'published' })
-      .populate('category', 'name slug')
-      .populate('subCategory', 'name slug')
-      .populate('childCategory', 'name slug');
+    const product = await getProductBySlugOrId(slug);
 
     if (!product) {
       return NextResponse.json(
