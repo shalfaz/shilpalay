@@ -172,7 +172,7 @@ const Navbar = ({ initialCategories = [], logoUrl = '/logo/logo.png', siteName =
 
   const handleSuggestionClick = (item) => {
     if (item.type === 'product') {
-      router.push(`/product/${item.slug}`);
+      router.push(`/product/${item.slug || item._id}`);
     } else if (item.type === 'category') {
       router.push(`/${item.slug}`);
     }
@@ -671,7 +671,7 @@ const Navbar = ({ initialCategories = [], logoUrl = '/logo/logo.png', siteName =
                       <button
                         key={product._id}
                         onClick={() => {
-                          router.push(`/product/${product.slug}`);
+                          router.push(`/product/${product.slug || product._id}`);
                           closeAllMenus();
                         }}
                         className="w-full flex items-center gap-3 px-2 py-2 hover:bg-gray-50 rounded-lg"

@@ -450,7 +450,7 @@ function SearchPageContent() {
                   <div className="space-y-4">
                     {products.map((product) => (
                       <div key={product._id} className="flex gap-4 border border-gray-200 rounded-lg p-4 hover:border-black transition-colors">
-                        <Link href={`/product/${product.slug}`} className="shrink-0">
+                        <Link href={`/product/${product.slug || product._id}`} className="shrink-0">
                           <div className="relative w-24 h-32 bg-gray-100 rounded overflow-hidden">
                             {product.images?.thumbnail ? (
                               <Image
@@ -467,7 +467,7 @@ function SearchPageContent() {
                           </div>
                         </Link>
                         <div className="flex-1">
-                          <Link href={`/product/${product.slug}`}>
+                          <Link href={`/product/${product.slug || product._id}`}>
                             <h3 className="font-semibold text-gray-900 hover:text-black transition-colors mb-2">
                               {product.name}
                             </h3>

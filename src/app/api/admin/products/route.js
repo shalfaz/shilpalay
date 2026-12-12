@@ -68,7 +68,7 @@ export async function GET(req) {
 
     if (isStorefrontListing) {
       productQuery = productQuery.select(
-        'name slug sku category subCategory childCategory collection brand price variations inventory images.thumbnail description.fabric tags flags status createdAt'
+        '_id name slug sku category subCategory childCategory collection brand price variations inventory images.thumbnail description.fabric tags flags status createdAt'
       );
     }
 
